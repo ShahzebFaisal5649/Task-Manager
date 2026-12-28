@@ -1,40 +1,17 @@
-import mongoose, { Document, Model, Schema } from 'mongoose';
+import mongoose, { type InferSchemaType, type Model } from 'mongoose';
 
-export interface IProject extends Document {
-    _id: mongoose.Types.ObjectId;
-    name: string;
-    description: string;
-    color: string;
-    owner: mongoose.Types.ObjectId;
-    createdAt: Date;
-    updatedAt: Date;
-}
-
-const ProjectSchema = new Schema<IProject>(
+const schema = new mongoose.Schema(
     {
-        name: {
-            type: String,
-            required: [true, 'Please provide a project name'],
-            maxlength: [100, 'Name cannot be more than 100 characters'],
-        },
-        description: {
-            type: String,
-            maxlength: [500, 'Description cannot be more than 500 characters'],
-            default: '',
-        },
-        color: {
-            type: String,
-            default: '#3B82F6',
-        },
-        owner: {
-            type: Schema.Types.ObjectId,
-            ref: 'User',
-            required: true,
-        },
+        name: { type: String, required: true, maxlength: 100 },
+        description: { type: String, maxlength: 500, default: '' },
+        color: { type: String, default: '#6366f1' },
+        owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+        /** Bumped on every change to the board; live listeners watch it. */
+        version: { type: Number, default: 0 },
     },
-    { timestamps: true }
+    { timestamps: true },
 );
 
-const Project: Model<IProject> = mongoose.models.Project || mongoose.model<IProject>('Project', ProjectSchema);
+type Project = InferSchemaType<typeof schema>;
 
-export default Project;
+export default (mongoose.models.Project as Model<Project>) || mongoose.model('Project', schema);

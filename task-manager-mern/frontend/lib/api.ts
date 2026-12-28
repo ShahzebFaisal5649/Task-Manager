@@ -1,62 +1,68 @@
-import axios from 'axios';
 import Cookies from 'js-cookie';
+import type { Source } from './gemini';
+import type { Project, ProjectSummary, Status, Task, TaskDraft, User } from './types';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || '/api';
+const BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
 
-const api = axios.create({
-    baseURL: API_URL,
-    headers: {
-        'Content-Type': 'application/json',
-    },
-    timeout: 30000, // 30 second timeout for mobile connections
-    withCredentials: false, // Avoid CORS issues with credentials
-});
+export const token = {
+    get: () => Cookies.get('token'),
+    set: (value: string) =>
+        Cookies.set('token', value, { expires: 30, sameSite: 'lax', secure: location.protocol === 'https:' }),
+    clear: () => Cookies.remove('token'),
+};
 
-api.interceptors.request.use((config) => {
-    const token = Cookies.get('token');
-    if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
+export class ApiError extends Error {
+    constructor(public status: number, message: string) {
+        super(message);
     }
-    return config;
-});
+}
 
-api.interceptors.response.use(
-    (response) => response,
-    (error) => {
-        // Handle network errors gracefully
-        if (!error.response) {
-            error.message = 'Network error. Please check your connection.';
-        }
-        return Promise.reject(error);
+export const authHeaders = (): Record<string, string> => {
+    const value = token.get();
+    return value ? { Authorization: `Bearer ${value}` } : {};
+};
+
+async function request<T>(method: string, path: string, payload?: unknown): Promise<T> {
+    let response: Response;
+    try {
+        response = await fetch(BASE + path, {
+            method,
+            headers: { 'Content-Type': 'application/json', ...authHeaders() },
+            body: payload === undefined ? undefined : JSON.stringify(payload),
+        });
+    } catch {
+        throw new ApiError(0, 'Network error. Please check your connection.');
     }
-);
+    const json = await response.json().catch(() => null);
+    if (!response.ok) throw new ApiError(response.status, json?.message || 'Request failed');
+    return json.data as T;
+}
 
-export const authAPI = {
+type Session = User & { token: string };
+type ProjectInput = { name: string; description: string; color: string };
+
+export const api = {
     register: (data: { name: string; email: string; password: string }) =>
-        api.post('/auth/register', data),
-    login: (data: { email: string; password: string }) =>
-        api.post('/auth/login', data),
-    getMe: () => api.get('/auth/me'),
-};
+        request<Session>('POST', '/auth/register', data),
+    login: (data: { email: string; password: string }) => request<Session>('POST', '/auth/login', data),
+    me: () => request<User>('GET', '/auth/me'),
 
-export const projectAPI = {
-    getAll: () => api.get('/projects'),
-    getOne: (id: string) => api.get(`/projects/${id}`),
-    create: (data: { name: string; description?: string; color?: string }) =>
-        api.post('/projects', data),
-    update: (id: string, data: any) => api.put(`/projects/${id}`, data),
-    delete: (id: string) => api.delete(`/projects/${id}`),
-};
+    projects: () => request<ProjectSummary[]>('GET', '/projects'),
+    project: (id: string) => request<Project>('GET', `/projects/${id}`),
+    createProject: (data: ProjectInput) => request<Project>('POST', '/projects', data),
+    deleteProject: (id: string) => request<unknown>('DELETE', `/projects/${id}`),
 
-export const taskAPI = {
-    getAll: (projectId: string) => api.get(`/projects/${projectId}/tasks`),
-    getOne: (id: string) => api.get(`/tasks/${id}`),
-    create: (projectId: string, data: any) =>
-        api.post(`/projects/${projectId}/tasks`, data),
-    update: (id: string, data: any) => api.put(`/tasks/${id}`, data),
-    delete: (id: string) => api.delete(`/tasks/${id}`),
-    breakdown: (data: { title: string; description?: string }) =>
-        api.post('/ai/breakdown', data),
-};
+    recentTasks: () => request<Task[]>('GET', '/tasks'),
+    tasks: (projectId: string) => request<Task[]>('GET', `/projects/${projectId}/tasks`),
+    createTask: (projectId: string, data: Partial<TaskDraft>) =>
+        request<Task>('POST', `/projects/${projectId}/tasks`, data),
+    updateTask: (id: string, data: Partial<TaskDraft>) => request<Task>('PUT', `/tasks/${id}`, data),
+    deleteTask: (id: string) => request<unknown>('DELETE', `/tasks/${id}`),
+    moveTask: (projectId: string, taskId: string, status: Status, index: number) =>
+        request<unknown>('PUT', `/projects/${projectId}/board`, { taskId, status, index }),
 
-export default api;
+    parse: (projectId: string, text: string, today: string) =>
+        request<{ draft: TaskDraft; source: Source }>('POST', `/projects/${projectId}/parse`, { text, today }),
+    breakdown: (title: string, description: string) =>
+        request<{ subtasks: string[]; source: Source }>('POST', '/ai/breakdown', { title, description }),
+};

@@ -1,43 +1,21 @@
-import { NextRequest } from 'next/server';
-import connectDB from '@/lib/db';
+import bcrypt from 'bcryptjs';
+import { signToken } from '@/lib/auth';
+import { body, handle, HttpError, ok } from '@/lib/http';
 import User from '@/lib/models/User';
-import { generateToken, createErrorResponse, createSuccessResponse } from '@/lib/auth';
+import { text } from '@/lib/validate';
 
-export async function POST(request: NextRequest) {
-    try {
-        await connectDB();
+export const POST = handle(async (request) => {
+    const data = await body(request);
+    const email = text(data.email, 'Email', 120, true);
+    const password = typeof data.password === 'string' ? data.password : '';
 
-        const body = await request.json();
-        const { email, password } = body;
-
-        // Validate input
-        if (!email || !password) {
-            return createErrorResponse('Please provide email and password', 400);
-        }
-
-        // Check if user exists (include password field)
-        const user = await User.findOne({ email }).select('+password');
-        if (!user) {
-            return createErrorResponse('Invalid credentials', 401);
-        }
-
-        // Check password
-        const isPasswordCorrect = await user.comparePassword(password);
-        if (!isPasswordCorrect) {
-            return createErrorResponse('Invalid credentials', 401);
-        }
-
-        // Generate token
-        const token = generateToken(user._id.toString());
-
-        return createSuccessResponse({
-            _id: user._id,
-            name: user.name,
-            email: user.email,
-            token,
-        });
-    } catch (error: any) {
-        console.error('Login error:', error);
-        return createErrorResponse(error.message || 'Server error', 500);
+    // Older accounts may have been stored with capital letters, so try both spellings.
+    const user =
+        (await User.findOne({ email: email.toLowerCase() }).select('+password')) ??
+        (await User.findOne({ email }).select('+password'));
+    if (!user || !(await bcrypt.compare(password, user.password))) {
+        throw new HttpError(401, 'Wrong email or password');
     }
-}
+
+    return ok({ _id: user._id, name: user.name, email: user.email, token: signToken(String(user._id)) });
+});

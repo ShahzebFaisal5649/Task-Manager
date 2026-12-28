@@ -1,63 +1,34 @@
-import mongoose, { Document, Model, Schema } from 'mongoose';
+import mongoose, { type InferSchemaType, type Model } from 'mongoose';
+import { PRIORITIES, STATUSES } from '../types';
 
-export interface ITask extends Document {
-    _id: mongoose.Types.ObjectId;
-    title: string;
-    description: string;
-    status: 'todo' | 'in-progress' | 'done';
-    priority: 'low' | 'medium' | 'high';
-    dueDate: Date | null;
-    project: mongoose.Types.ObjectId;
-    owner: mongoose.Types.ObjectId;
-    order: number;
-    createdAt: Date;
-    updatedAt: Date;
-}
-
-const TaskSchema = new Schema<ITask>(
+const schema = new mongoose.Schema(
     {
-        title: {
-            type: String,
-            required: [true, 'Please provide a task title'],
-            maxlength: [200, 'Title cannot be more than 200 characters'],
+        title: { type: String, required: true, maxlength: 200 },
+        description: { type: String, maxlength: 1000, default: '' },
+        status: { type: String, enum: STATUSES, default: 'todo' },
+        priority: { type: String, enum: PRIORITIES, default: 'medium' },
+        dueDate: { type: Date, default: null },
+        tags: { type: [String], default: [] },
+        subtasks: {
+            type: [{ _id: false, title: { type: String, required: true }, completed: { type: Boolean, default: false } }],
+            default: [],
         },
-        description: {
-            type: String,
-            maxlength: [1000, 'Description cannot be more than 1000 characters'],
-            default: '',
-        },
-        status: {
-            type: String,
-            enum: ['todo', 'in-progress', 'done'],
-            default: 'todo',
-        },
-        priority: {
-            type: String,
-            enum: ['low', 'medium', 'high'],
-            default: 'medium',
-        },
-        dueDate: {
-            type: Date,
-            default: null,
-        },
-        project: {
-            type: Schema.Types.ObjectId,
-            ref: 'Project',
-            required: true,
-        },
-        owner: {
-            type: Schema.Types.ObjectId,
-            ref: 'User',
-            required: true,
-        },
-        order: {
-            type: Number,
-            default: 0,
+        project: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
+        owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+        order: { type: Number, default: 0 },
+    },
+    {
+        timestamps: true,
+        toJSON: {
+            // Due dates are calendar days: send them as YYYY-MM-DD so no time zone can shift them.
+            transform: (_doc, ret: Record<string, unknown>) => {
+                if (ret.dueDate instanceof Date) ret.dueDate = ret.dueDate.toISOString().slice(0, 10);
+                return ret;
+            },
         },
     },
-    { timestamps: true }
 );
 
-const Task: Model<ITask> = mongoose.models.Task || mongoose.model<ITask>('Task', TaskSchema);
+type Task = InferSchemaType<typeof schema>;
 
-export default Task;
+export default (mongoose.models.Task as Model<Task>) || mongoose.model('Task', schema);

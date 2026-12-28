@@ -1,89 +1,32 @@
-import { NextRequest } from 'next/server';
-import connectDB from '@/lib/db';
+import { body, type Context, handle, HttpError, ok, requireUser, routeId, touchProject } from '@/lib/http';
 import Task from '@/lib/models/Task';
-import { getAuthUser, createErrorResponse, createSuccessResponse } from '@/lib/auth';
+import { taskFields } from '@/lib/validate';
 
-// GET single task
-export async function GET(
-    request: NextRequest,
-    { params }: { params: Promise<{ id: string }> }
-) {
-    try {
-        const user = await getAuthUser(request);
-        if (!user) {
-            return createErrorResponse('Not authorized', 401);
-        }
-
-        const { id } = await params;
-        await connectDB();
-        const task = await Task.findOne({ _id: id, owner: user._id });
-
-        if (!task) {
-            return createErrorResponse('Task not found', 404);
-        }
-
-        return createSuccessResponse(task);
-    } catch (error: any) {
-        console.error('Get task error:', error);
-        return createErrorResponse(error.message || 'Server error', 500);
-    }
+async function ownTask(request: Parameters<typeof requireUser>[0], context: Context) {
+    const user = await requireUser(request);
+    const task = await Task.findOne({ _id: await routeId(context, 'Task'), owner: user._id });
+    if (!task) throw new HttpError(404, 'Task not found');
+    return task;
 }
 
-// PUT update task
-export async function PUT(
-    request: NextRequest,
-    { params }: { params: Promise<{ id: string }> }
-) {
-    try {
-        const user = await getAuthUser(request);
-        if (!user) {
-            return createErrorResponse('Not authorized', 401);
-        }
+export const GET = handle(async (request, context: Context) => ok(await ownTask(request, context)));
 
-        const { id } = await params;
-        await connectDB();
-        const body = await request.json();
-
-        const task = await Task.findOneAndUpdate(
-            { _id: id, owner: user._id },
-            body,
-            { new: true, runValidators: true }
-        );
-
-        if (!task) {
-            return createErrorResponse('Task not found', 404);
-        }
-
-        return createSuccessResponse(task);
-    } catch (error: any) {
-        console.error('Update task error:', error);
-        return createErrorResponse(error.message || 'Server error', 500);
+export const PUT = handle(async (request, context: Context) => {
+    const task = await ownTask(request, context);
+    const fields = taskFields(await body(request), true);
+    if (fields.status && fields.status !== task.status) {
+        const last = await Task.findOne({ project: task.project, status: fields.status }).sort({ order: -1 });
+        task.order = last ? last.order + 1 : 0;
     }
-}
+    task.set(fields);
+    await task.save();
+    await touchProject(task.project);
+    return ok(task);
+});
 
-// DELETE task
-export async function DELETE(
-    request: NextRequest,
-    { params }: { params: Promise<{ id: string }> }
-) {
-    try {
-        const user = await getAuthUser(request);
-        if (!user) {
-            return createErrorResponse('Not authorized', 401);
-        }
-
-        const { id } = await params;
-        await connectDB();
-
-        const task = await Task.findOneAndDelete({ _id: id, owner: user._id });
-
-        if (!task) {
-            return createErrorResponse('Task not found', 404);
-        }
-
-        return createSuccessResponse({ message: 'Task deleted' });
-    } catch (error: any) {
-        console.error('Delete task error:', error);
-        return createErrorResponse(error.message || 'Server error', 500);
-    }
-}
+export const DELETE = handle(async (request, context: Context) => {
+    const task = await ownTask(request, context);
+    await task.deleteOne();
+    await touchProject(task.project);
+    return ok({ message: 'Task deleted' });
+});
