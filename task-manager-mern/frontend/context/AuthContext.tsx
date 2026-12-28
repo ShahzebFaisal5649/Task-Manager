@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { api, token } from '@/lib/api';
+import { DEMO_USER, isDemo, startDemo, stopDemo } from '@/lib/demo';
 import type { User } from '@/lib/types';
 
 interface Auth {
@@ -11,6 +12,8 @@ interface Auth {
     login: (email: string, password: string) => Promise<void>;
     register: (name: string, email: string, password: string) => Promise<void>;
     logout: () => void;
+    demo: boolean;
+    tryDemo: () => void;
 }
 
 const AuthContext = createContext<Auth | null>(null);
@@ -18,11 +21,15 @@ const AuthContext = createContext<Auth | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
+    const [demo, setDemo] = useState(false);
     const router = useRouter();
 
     useEffect(() => {
         const restore = async () => {
-            if (token.get()) {
+            if (isDemo()) {
+                setDemo(true);
+                setUser(DEMO_USER);
+            } else if (token.get()) {
                 try {
                     setUser(await api.me());
                 } catch (error) {
@@ -44,16 +51,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         [router],
     );
 
-    const login = async (email: string, password: string) => start(await api.login({ email, password }));
-    const register = async (name: string, email: string, password: string) =>
+    // Signing in for real ends any demo first, so the request reaches the server.
+    const leaveDemo = () => {
+        stopDemo();
+        setDemo(false);
+    };
+    const login = async (email: string, password: string) => {
+        leaveDemo();
+        start(await api.login({ email, password }));
+    };
+    const register = async (name: string, email: string, password: string) => {
+        leaveDemo();
         start(await api.register({ name, email, password }));
+    };
+    const tryDemo = () => {
+        startDemo();
+        setDemo(true);
+        setUser(DEMO_USER);
+        router.push('/dashboard');
+    };
     const logout = () => {
-        token.clear();
+        if (demo) leaveDemo();
+        else token.clear();
         setUser(null);
         router.push('/login');
     };
 
-    return <AuthContext.Provider value={{ user, loading, login, register, logout }}>{children}</AuthContext.Provider>;
+    return <AuthContext.Provider value={{ user, loading, login, register, logout, demo, tryDemo }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

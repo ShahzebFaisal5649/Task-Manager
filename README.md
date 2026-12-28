@@ -4,6 +4,10 @@ A Kanban task manager built with Next.js, TypeScript and MongoDB. Drag tasks bet
 
 ![Project board](docs/board.jpg)
 
+## Try it without a database
+
+Choose **Open the demo board** on the sign-in page. The demo is clearly labelled, uses invented tasks and answers every request in the browser from `localStorage`, so it works on a deployment with no database at all. Nothing is sent to a server, and it is not shared between devices.
+
 ## What it does
 
 - **Projects and tasks** with priority, due date, tags and a checklist of steps.
@@ -12,6 +16,9 @@ A Kanban task manager built with Next.js, TypeScript and MongoDB. Drag tasks bet
 - **Plain-English tasks:** "Email the venue next Friday, high priority #events" becomes a task with a date, priority and tag. You see a preview before anything is saved.
 - **Suggested steps** for a task.
 - **Accounts** with hashed passwords and JWT sessions; every record is scoped to its owner.
+- **Find and review:** search and filter by priority, tag and date, or switch to a list ordered by due date.
+- **Workload view (3D):** one stack per project and column, one slab per task, coloured by priority, with overdue work outlined.
+- **Edit projects** and **export a board as CSV** (cells that would run as spreadsheet formulas are neutralised).
 - Works on phones and desktops.
 
 | Dashboard | Plain-English preview |
@@ -76,10 +83,10 @@ Live updates work by keeping a version number on each project. Every change rais
 
 ## Deploy
 
-On Vercel, set the root directory to `task-manager-mern/frontend` and add the environment variables above. Each open board holds one streaming request that reads the database once a second, which is fine for personal use but worth changing (for example to MongoDB change streams) for many users.
+On Vercel, set the root directory to `task-manager-mern/frontend`. Without environment variables only the demo works; add the variables above for real accounts. Each open board holds one streaming request that reads the database once a second, which is fine for personal use but worth changing (for example to MongoDB change streams) for many users.
 
 ## Known limits
 
 - One owner per project; no sharing with other people.
-- No password reset, email verification or rate limiting on sign-in.
+- No password reset or email verification. Repeated failed sign-ins are slowed, but only per server instance.
 - The session token is kept in a cookie readable by JavaScript.

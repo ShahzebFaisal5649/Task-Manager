@@ -1,6 +1,10 @@
 import type { Metadata } from 'next';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/context/AuthContext';
+import '@fontsource/schibsted-grotesk/400.css';
+import '@fontsource/schibsted-grotesk/500.css';
+import '@fontsource/schibsted-grotesk/600.css';
+import '@fontsource/schibsted-grotesk/700.css';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -15,7 +19,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 <AuthProvider>{children}</AuthProvider>
                 <Toaster
                     position="bottom-right"
-                    toastOptions={{ style: { background: '#171a2b', color: '#fff', border: '1px solid #ffffff1a' } }}
+                    toastOptions={{ style: { background: '#16191f', color: '#fff', borderRadius: 6 } }}
                 />
             </body>
         </html>

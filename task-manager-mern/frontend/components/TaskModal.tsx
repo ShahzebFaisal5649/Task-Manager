@@ -46,7 +46,7 @@ export function TaskModal({ heading, initial, onClose, onSave, onDelete }: Props
         try {
             const { subtasks } = await api.breakdown(draft.title, draft.description);
             if (subtasks.length) addSteps(subtasks);
-            else toast('No steps found. List them in the description, or set GEMINI_API_KEY on the server.');
+            else toast('No steps found. List them in the description, separated by commas.');
         } catch (error) {
             toast.error((error as Error).message);
         } finally {
@@ -102,8 +102,8 @@ export function TaskModal({ heading, initial, onClose, onSave, onDelete }: Props
                 <fieldset className="space-y-2">
                     <div className="flex items-center justify-between">
                         <legend className="label">Steps</legend>
-                        <button type="button" className="btn-ghost !text-indigo-300" onClick={suggest} disabled={thinking}>
-                            {thinking ? 'Thinking…' : '✨ Suggest steps'}
+                        <button type="button" className="btn-ghost !text-accent" onClick={suggest} disabled={thinking}>
+                            {thinking ? 'Thinking…' : 'Suggest steps'}
                         </button>
                     </div>
                     {draft.subtasks.map((s, i) => (
@@ -114,7 +114,7 @@ export function TaskModal({ heading, initial, onClose, onSave, onDelete }: Props
                                     checked={s.completed}
                                     onChange={() => set({ subtasks: draft.subtasks.map((x, n) => (n === i ? { ...x, completed: !x.completed } : x)) })}
                                 />
-                                <span className={s.completed ? 'text-slate-500 line-through' : ''}>{s.title}</span>
+                                <span className={s.completed ? 'text-muted line-through' : ''}>{s.title}</span>
                             </label>
                             <button type="button" aria-label={`Remove step ${s.title}`} className="btn-ghost" onClick={() => set({ subtasks: draft.subtasks.filter((_, n) => n !== i) })}>✕</button>
                         </div>
@@ -139,7 +139,7 @@ export function TaskModal({ heading, initial, onClose, onSave, onDelete }: Props
                 </fieldset>
 
                 <div className="flex justify-between gap-3 pt-2">
-                    {onDelete ? <button type="button" className="btn-secondary !text-red-300" onClick={onDelete}>Delete</button> : <span />}
+                    {onDelete ? <button type="button" className="btn-secondary !text-danger" onClick={onDelete}>Delete</button> : <span />}
                     <button className="btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save task'}</button>
                 </div>
             </form>

@@ -1,4 +1,6 @@
 import Cookies from 'js-cookie';
+import { demoApi, isDemo } from './demo';
+import { ApiError } from './errors';
 import type { Source } from './gemini';
 import type { Project, ProjectSummary, Status, Task, TaskDraft, User } from './types';
 
@@ -11,11 +13,7 @@ export const token = {
     clear: () => Cookies.remove('token'),
 };
 
-export class ApiError extends Error {
-    constructor(public status: number, message: string) {
-        super(message);
-    }
-}
+export { ApiError };
 
 export const authHeaders = (): Record<string, string> => {
     const value = token.get();
@@ -39,9 +37,9 @@ async function request<T>(method: string, path: string, payload?: unknown): Prom
 }
 
 type Session = User & { token: string };
-type ProjectInput = { name: string; description: string; color: string };
+export type ProjectInput = { name: string; description: string; color: string };
 
-export const api = {
+const remote = {
     register: (data: { name: string; email: string; password: string }) =>
         request<Session>('POST', '/auth/register', data),
     login: (data: { email: string; password: string }) => request<Session>('POST', '/auth/login', data),
@@ -50,9 +48,10 @@ export const api = {
     projects: () => request<ProjectSummary[]>('GET', '/projects'),
     project: (id: string) => request<Project>('GET', `/projects/${id}`),
     createProject: (data: ProjectInput) => request<Project>('POST', '/projects', data),
+    updateProject: (id: string, data: ProjectInput) => request<Project>('PUT', `/projects/${id}`, data),
     deleteProject: (id: string) => request<unknown>('DELETE', `/projects/${id}`),
 
-    recentTasks: () => request<Task[]>('GET', '/tasks'),
+    allTasks: () => request<Task[]>('GET', '/tasks'),
     tasks: (projectId: string) => request<Task[]>('GET', `/projects/${projectId}/tasks`),
     createTask: (projectId: string, data: Partial<TaskDraft>) =>
         request<Task>('POST', `/projects/${projectId}/tasks`, data),
@@ -66,3 +65,13 @@ export const api = {
     breakdown: (title: string, description: string) =>
         request<{ subtasks: string[]; source: Source }>('POST', '/ai/breakdown', { title, description }),
 };
+
+export type Api = typeof remote;
+
+/** In the demo every call is answered in the browser; otherwise it goes to the server. */
+export const api = Object.fromEntries(
+    (Object.keys(remote) as (keyof Api)[]).map((name) => [
+        name,
+        (...args: unknown[]) => ((isDemo() ? demoApi : remote)[name] as (...a: unknown[]) => unknown)(...args),
+    ]),
+) as Api;

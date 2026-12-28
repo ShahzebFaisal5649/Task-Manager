@@ -6,6 +6,7 @@ import {
     type DragEndEvent,
     DragOverlay,
     type DragStartEvent,
+    type KeyboardCoordinateGetter,
     KeyboardSensor,
     MouseSensor,
     TouchSensor,
@@ -20,10 +21,12 @@ import { column } from '@/lib/board';
 import { type Status, STATUS_LABEL, STATUSES, type Task } from '@/lib/types';
 import { TaskCard } from './TaskCard';
 
-const DOT: Record<Status, string> = { todo: 'bg-slate-400', 'in-progress': 'bg-cyan-400', done: 'bg-emerald-400' };
+const DOT: Record<Status, string> = { todo: 'bg-muted', 'in-progress': 'bg-accent', done: 'bg-ok' };
 
 interface Props {
     tasks: Task[];
+    /** When set, only these tasks are shown; positions are still worked out over the whole column. */
+    visible?: Set<string>;
     onMove: (id: string, status: Status, index: number) => void;
     onOpen: (task: Task) => void;
     onDragging: (dragging: boolean) => void;
@@ -52,23 +55,23 @@ function SortableCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
     );
 }
 
-function Column({ status, tasks, onOpen }: { status: Status; tasks: Task[]; onOpen: (task: Task) => void }) {
+function Column({ status, tasks, hidden, onOpen }: { status: Status; tasks: Task[]; hidden: number; onOpen: (task: Task) => void }) {
     const { setNodeRef, isOver } = useDroppable({ id: status });
     return (
-        <section aria-label={STATUS_LABEL[status]} data-status={status} className="card flex flex-col p-3">
+        <section aria-label={STATUS_LABEL[status]} data-status={status} className="flex flex-col border-t-2 border-ink pt-3">
             <h2 className="mb-3 flex items-center gap-2 px-1 text-sm font-semibold">
-                <span className={`h-2 w-2 rounded-full ${DOT[status]}`} />
+                <span className={`h-2.5 w-2.5 ${DOT[status]}`} />
                 {STATUS_LABEL[status]}
-                <span className="ml-auto text-slate-500 tabular-nums">{tasks.length}</span>
+                <span className="ml-auto text-muted tabular-nums">{tasks.length}</span>
             </h2>
             <SortableContext items={tasks.map((t) => t._id)} strategy={verticalListSortingStrategy}>
-                <ul ref={setNodeRef} className={`flex min-h-28 flex-1 flex-col gap-2.5 rounded-xl p-0.5 transition-colors ${isOver ? 'bg-indigo-500/10' : ''}`}>
+                <ul ref={setNodeRef} className={`flex min-h-28 flex-1 flex-col gap-2.5 rounded p-0.5 transition-colors ${isOver ? 'bg-accent/10' : ''}`}>
                     {tasks.map((task) => (
                         <SortableCard key={task._id} task={task} onOpen={() => onOpen(task)} />
                     ))}
                     {tasks.length === 0 && (
-                        <li className="rounded-xl border border-dashed border-white/10 p-6 text-center text-xs text-slate-500">
-                            Drop tasks here
+                        <li className="rounded border border-dashed border-line p-6 text-center text-xs text-muted">
+                            {hidden ? `${hidden} hidden by filters` : 'Drop tasks here'}
                         </li>
                     )}
                 </ul>
@@ -77,14 +80,30 @@ function Column({ status, tasks, onOpen }: { status: Status; tasks: Task[]; onOp
     );
 }
 
-export function Board({ tasks, onMove, onOpen, onDragging }: Props) {
+/**
+ * Left and right jump to the neighbouring column. The stock sortable movement
+ * picks the next card to the side, which can be one in the same column.
+ */
+const columnKeys = (tasks: Task[]): KeyboardCoordinateGetter => (event, args) => {
+    const step = event.code === 'ArrowRight' ? 1 : event.code === 'ArrowLeft' ? -1 : 0;
+    if (!step) return sortableKeyboardCoordinates(event, args);
+    event.preventDefault();
+    const { over, active, droppableRects } = args.context;
+    const id = String(over?.id ?? active?.id);
+    const current = tasks.find((t) => t._id === id)?.status ?? (id as Status);
+    const next = STATUSES[STATUSES.indexOf(current) + step];
+    const rect = next && droppableRects.get(next);
+    return rect ? { x: rect.left, y: rect.top } : args.currentCoordinates;
+};
+
+export function Board({ tasks, visible, onMove, onOpen, onDragging }: Props) {
     const [active, setActive] = useState<Task | null>(null);
     const sensors = useSensors(
         useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
         // A short press before dragging keeps the page scrollable on phones.
         useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
         useSensor(KeyboardSensor, {
-            coordinateGetter: sortableKeyboardCoordinates,
+            coordinateGetter: columnKeys(tasks),
             keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] },
         }),
     );
@@ -120,11 +139,13 @@ export function Board({ tasks, onMove, onOpen, onDragging }: Props) {
     return (
         <DndContext id="board" sensors={sensors} collisionDetection={closestCorners} onDragStart={start} onDragEnd={end} onDragCancel={finish}>
             <div className="grid items-stretch gap-4 md:grid-cols-3">
-                {STATUSES.map((status) => (
-                    <Column key={status} status={status} tasks={column(tasks, status)} onOpen={onOpen} />
-                ))}
+                {STATUSES.map((status) => {
+                    const all = column(tasks, status);
+                    const shown = visible ? all.filter((t) => visible.has(t._id)) : all;
+                    return <Column key={status} status={status} tasks={shown} hidden={all.length - shown.length} onOpen={onOpen} />;
+                })}
             </div>
-            <DragOverlay>{active && <TaskCard task={active} className="rotate-2 cursor-grabbing !border-indigo-400 shadow-2xl" />}</DragOverlay>
+            <DragOverlay>{active && <TaskCard task={active} className="rotate-1 cursor-grabbing !border-accent shadow-lg" />}</DragOverlay>
         </DndContext>
     );
 }

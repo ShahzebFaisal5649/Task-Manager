@@ -66,9 +66,9 @@ export function SmartAdd({ projectId, onAdd, onEdit }: Props) {
                     <span className={`chip ${PRIORITY_STYLE[result.draft.priority]}`}>{result.draft.priority}</span>
                     <span className="chip">{result.draft.dueDate ? `Due ${formatDue(result.draft.dueDate)}` : 'No due date'}</span>
                     {result.draft.tags.map((tag) => (
-                        <span key={tag} className="chip !text-indigo-300">#{tag}</span>
+                        <span key={tag} className="chip !text-accent">#{tag}</span>
                     ))}
-                    <span className="ml-auto text-xs text-slate-500">
+                    <span className="ml-auto text-xs text-muted">
                         Read by {result.source === 'gemini' ? 'Gemini' : 'the built-in parser'}
                     </span>
                     <button type="button" className="btn-ghost" onClick={() => { onEdit(result.draft); reset(); }}>Edit details</button>

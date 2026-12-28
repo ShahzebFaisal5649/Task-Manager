@@ -1,44 +1,58 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #0b0d17;
-  --color-panel: #13162a;
+  --color-paper: #f3f4f1;
+  --color-surface: #ffffff;
+  --color-ink: #16191f;
+  --color-muted: #565d68;
+  --color-line: #d9dbd4;
+  --color-accent: #2341a8;
+  --color-accent-dark: #1a3182;
+  --color-danger: #a8321f;
+  --color-warn: #8a5a0a;
+  --color-ok: #2f6b4f;
+  --font-sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
-  @apply bg-ink text-slate-100 antialiased;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  @apply bg-paper text-ink antialiased;
+  font-family: var(--font-sans);
   min-height: 100dvh;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-white/10 bg-white/[0.04];
+    @apply rounded-md border border-line bg-surface;
   }
   .label {
-    @apply block text-sm font-medium text-slate-300;
+    @apply block text-sm font-medium text-ink;
   }
   .input {
-    @apply mt-1.5 block w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40;
-  }
-  select.input option {
-    @apply bg-panel;
+    @apply mt-1.5 block w-full rounded border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted/80 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent;
   }
   .btn-primary {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-secondary {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink transition hover:border-ink disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-ghost {
-    @apply cursor-pointer rounded-lg px-2.5 py-1.5 text-sm text-slate-400 transition hover:bg-white/10 hover:text-white;
+    @apply cursor-pointer rounded px-2.5 py-1.5 text-sm text-muted transition hover:bg-paper hover:text-ink;
   }
   .chip {
-    @apply rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[11px] font-medium text-slate-300;
+    @apply rounded-sm border border-line px-1.5 py-0.5 text-[11px] font-medium text-muted;
+  }
+  .rule-heading {
+    @apply mb-3 border-b-2 border-ink pb-2 text-lg font-bold tracking-tight;
   }
 }
 

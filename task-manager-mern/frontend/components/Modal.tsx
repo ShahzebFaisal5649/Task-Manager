@@ -20,7 +20,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
                 e.preventDefault();
                 onClose();
             }}
-            className="m-auto max-h-[90dvh] w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-white/10 bg-panel p-6 text-slate-100 shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+            className="m-auto max-h-[90dvh] w-[min(32rem,calc(100vw-2rem))] rounded-md border border-ink bg-surface p-6 text-ink shadow-xl backdrop:bg-ink/60"
         >
             <div className="mb-5 flex items-center justify-between">
                 <h2 className="text-lg font-semibold">{title}</h2>

@@ -1,4 +1,4 @@
-import { parseTask } from './parseTask';
+import { parseTask, splitSteps } from './parseTask';
 import type { TaskDraft } from './types';
 import { isDate, isPriority } from './validate';
 
@@ -59,17 +59,6 @@ export async function draftTask(sentence: string, today: string): Promise<{ draf
     }
 }
 
-/** Splits a list written in the task itself ("book venue, send invites and order food"). */
-export function splitSteps(title: string, description: string): string[] {
-    const source = description.trim() || title.replace(/^[^:]*:/, '');
-    const steps = source
-        .split(/\n|;|,|\bthen\b|\band\b/i)
-        .map((s) => s.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim())
-        .filter((s) => s.length > 2)
-        .map((s) => (s[0].toUpperCase() + s.slice(1)).slice(0, 200));
-    return steps.length > 1 ? steps.slice(0, 8) : [];
-}
-
 export async function breakdown(title: string, description: string): Promise<{ subtasks: string[]; source: Source }> {
     if (process.env.GEMINI_API_KEY) {
         try {
@@ -88,3 +77,5 @@ export async function breakdown(title: string, description: string): Promise<{ s
     }
     return { subtasks: splitSteps(title, description), source: 'local' };
 }
+
+export { splitSteps };

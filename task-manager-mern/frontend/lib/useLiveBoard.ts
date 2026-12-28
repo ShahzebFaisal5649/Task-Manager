@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { authHeaders } from './api';
+import { DEMO_KEY, isDemo } from './demo';
 
 /** Listens to the project's event stream and calls `onChange` when the board's version moves. */
 export function useLiveBoard(projectId: string, enabled: boolean, onChange: () => void) {
@@ -14,6 +15,13 @@ export function useLiveBoard(projectId: string, enabled: boolean, onChange: () =
 
     useEffect(() => {
         if (!enabled) return;
+        if (isDemo()) {
+            // Another tab of this browser changing the demo data counts as a live update.
+            const changed = (e: StorageEvent) => e.key === DEMO_KEY && callback.current();
+            window.addEventListener('storage', changed);
+            queueMicrotask(() => setLive(true));
+            return () => window.removeEventListener('storage', changed);
+        }
         const abort = new AbortController();
         let version: number | null = null;
 

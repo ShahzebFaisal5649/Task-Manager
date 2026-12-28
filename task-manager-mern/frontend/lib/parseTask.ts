@@ -97,3 +97,14 @@ export function parseTask(input: string, today: string): TaskDraft {
 
     return { title: title.slice(0, 200), description: '', status, priority, dueDate, tags: tags.slice(0, 10), subtasks: [] };
 }
+
+/** Splits a list written in the task itself ("book venue, send invites and order food"). */
+export function splitSteps(title: string, description: string): string[] {
+    const source = description.trim() || title.replace(/^[^:]*:/, '');
+    const steps = source
+        .split(/\n|;|,|\bthen\b|\band\b/i)
+        .map((s) => s.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim())
+        .filter((s) => s.length > 2)
+        .map((s) => (s[0].toUpperCase() + s.slice(1)).slice(0, 200));
+    return steps.length > 1 ? steps.slice(0, 8) : [];
+}
