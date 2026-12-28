@@ -1,25 +1,23 @@
-import type { Metadata } from "next";
-import { Inter } from "next/font/google";
-import "./globals.css";
-import { AuthProvider } from "@/context/AuthContext";
-
-const inter = Inter({ subsets: ["latin"] });
+import type { Metadata } from 'next';
+import { Toaster } from 'react-hot-toast';
+import { AuthProvider } from '@/context/AuthContext';
+import './globals.css';
 
 export const metadata: Metadata = {
-  title: "Task Manager - MERN Stack",
-  description: "Full-stack task management application",
+    title: 'TaskFlow',
+    description: 'Kanban task manager with drag and drop, live updates and plain-English task creation',
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  return (
-    <html lang="en">
-      <body className={inter.className}>
-        <AuthProvider>{children}</AuthProvider>
-      </body>
-    </html>
-  );
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+    return (
+        <html lang="en">
+            <body>
+                <AuthProvider>{children}</AuthProvider>
+                <Toaster
+                    position="bottom-right"
+                    toastOptions={{ style: { background: '#171a2b', color: '#fff', border: '1px solid #ffffff1a' } }}
+                />
+            </body>
+        </html>
+    );
 }
