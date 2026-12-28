@@ -3,6 +3,5 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
     resolve: { alias: { '@': fileURLToPath(new URL('.', import.meta.url)) } },
-    // The first run downloads a MongoDB binary for the in-memory server.
-    test: { environment: 'node', testTimeout: 20_000, hookTimeout: 300_000 },
+    test: { environment: 'node', testTimeout: 30_000, hookTimeout: 300_000 },
 });

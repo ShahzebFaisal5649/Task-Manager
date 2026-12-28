@@ -1,0 +1,105 @@
+'use client';
+
+import { type FormEvent, useState } from 'react';
+import { Avatar, oops, setTheme, toast, useTheme } from '@/components/ui';
+import { useAuth } from '@/context/Auth';
+import { useWorkspace } from '@/context/Workspace';
+import { api } from '@/lib/api';
+import { PROJECT_COLORS } from '@/lib/colors';
+
+export default function Settings() {
+    const { user, setUser, logout } = useAuth();
+    const { reload } = useWorkspace();
+    const theme = useTheme();
+    const [color, setColor] = useState(user!.color);
+
+    const submit = (work: (form: FormData) => Promise<void>, clear = false) => async (e: FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        try {
+            await work(new FormData(form));
+            if (clear) form.reset();
+        } catch (error) {
+            oops(error);
+        }
+    };
+
+    const download = async () => {
+        try {
+            const data = await api.exportData();
+            const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'taskflow-export.json';
+            link.click();
+            URL.revokeObjectURL(url);
+        } catch (error) {
+            oops(error);
+        }
+    };
+
+    return (
+        <>
+            <div className="page-head"><div><p className="eyebrow">Your account</p><h1>Settings</h1></div></div>
+            <div className="cols">
+                <section className="panel">
+                    <h2 className="panel-title">Profile <Avatar name={user!.name} color={color} size={36} /></h2>
+                    <form className="form" onSubmit={submit(async (f) => {
+                        setUser(await api.updateMe({ name: String(f.get('name')), title: String(f.get('title')), color }));
+                        await reload();
+                        toast('Profile saved');
+                    })}>
+                        <label>Name<input name="name" required maxLength={50} defaultValue={user!.name} /></label>
+                        <label>Job title<input name="title" maxLength={60} defaultValue={user!.title} /></label>
+                        <label>Email<input value={user!.email} readOnly /></label>
+                        <fieldset>
+                            <legend>Avatar colour</legend>
+                            <div className="swatches">
+                                {PROJECT_COLORS.map(([value, name]) => <button key={value} type="button" aria-label={name} aria-pressed={color === value} onClick={() => setColor(value)} style={{ background: value }} />)}
+                            </div>
+                        </fieldset>
+                        <button className="btn primary">Save profile</button>
+                    </form>
+                </section>
+                <section className="panel">
+                    <h2 className="panel-title">Password</h2>
+                    <form className="form" onSubmit={submit(async (f) => {
+                        await api.changePassword({ current: String(f.get('current')), next: String(f.get('next')) });
+                        toast('Password changed. Other devices were signed out.');
+                    }, true)}>
+                        <label>Current password<input name="current" type="password" required autoComplete="current-password" /></label>
+                        <label>New password<input name="next" type="password" required minLength={8} maxLength={128} autoComplete="new-password" /></label>
+                        <button className="btn primary">Change password</button>
+                    </form>
+                    <p className="muted small">TaskFlow sends no email, so a forgotten password cannot be reset. Keep it in a password manager.</p>
+                </section>
+                <section className="panel">
+                    <h2 className="panel-title">Appearance and devices</h2>
+                    <div role="group" aria-label="Theme" className="tabs">
+                        <button aria-pressed={theme === 'light'} onClick={() => setTheme('light')}>Light</button>
+                        <button aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}>Dark</button>
+                    </div>
+                    <div className="actions">
+                        <button className="btn" onClick={() => api.signOutOthers().then((r) => toast(r.ended ? `Signed out ${r.ended} other ${r.ended === 1 ? 'session' : 'sessions'}` : 'No other sessions were open')).catch(oops)}>Sign out other devices</button>
+                        <button className="btn" onClick={logout}>Sign out</button>
+                    </div>
+                    <h3>Your data</h3>
+                    <p className="muted small">A JSON copy of your profile, the projects you belong to, their tasks and your comments.</p>
+                    <button className="btn" onClick={download}>Download my data</button>
+                </section>
+                <section className="panel">
+                    <h2 className="panel-title">Delete account</h2>
+                    <p className="muted small">Projects only you belong to are deleted. Shared projects pass to the most senior person left. This cannot be undone.</p>
+                    <form className="form" onSubmit={submit(async (f) => {
+                        if (!confirm('Delete your account for good?')) return;
+                        await api.deleteAccount(String(f.get('password')));
+                        window.location.assign('/');
+                    })}>
+                        <label>Your password<input name="password" type="password" required autoComplete="current-password" /></label>
+                        <button className="btn danger">Delete my account</button>
+                    </form>
+                </section>
+            </div>
+        </>
+    );
+}

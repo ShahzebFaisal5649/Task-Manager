@@ -1,29 +1,18 @@
-// Runs the app against a throwaway in-memory MongoDB: no database to install.
-// Data is lost when you stop it.
+// Runs the app with an embedded Postgres (PGlite) kept in .data/: no database to install.
 import { spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { MongoMemoryServer } from 'mongodb-memory-server-core';
 
 const port = process.env.PORT || '3000';
-const mongo = await MongoMemoryServer.create();
 const next = createRequire(import.meta.url).resolve('next/dist/bin/next');
 const mode = process.argv[2] === 'start' ? 'start' : 'dev';
+const dir = process.env.PGLITE_DIR || '.data/pglite';
+mkdirSync(dir, { recursive: true });
 
-const child = spawn(process.execPath, [next, mode, '-p', port], {
-    stdio: 'inherit',
-    env: {
-        ...process.env,
-        MONGODB_URI: mongo.getUri('taskflow'),
-        JWT_SECRET: process.env.JWT_SECRET || randomBytes(32).toString('hex'),
-    },
-});
-
-const stop = async () => {
-    child.kill();
-    await mongo.stop();
-    process.exit();
-};
-process.on('SIGINT', stop);
-process.on('SIGTERM', stop);
-child.on('exit', stop);
+const env = { ...process.env, PGLITE_DIR: dir };
+delete env.DATABASE_URL;
+delete env.POSTGRES_URL;
+const child = spawn(process.execPath, [next, mode, '-p', port], { stdio: 'inherit', env });
+process.on('SIGINT', () => child.kill());
+process.on('SIGTERM', () => child.kill());
+child.on('exit', (code) => process.exit(code ?? 0));

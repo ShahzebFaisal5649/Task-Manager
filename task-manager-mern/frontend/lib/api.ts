@@ -1,32 +1,20 @@
-import Cookies from 'js-cookie';
-import { demoApi, isDemo } from './demo';
-import { ApiError } from './errors';
 import type { Source } from './gemini';
-import type { Project, ProjectSummary, Status, Task, TaskDraft, User } from './types';
+import type { Notice, Overview, Project, ProjectDetail, Status, Task, TaskDetail, TaskDraft, User } from './types';
 
-const BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
-
-export const token = {
-    get: () => Cookies.get('token'),
-    set: (value: string) =>
-        Cookies.set('token', value, { expires: 30, sameSite: 'lax', secure: location.protocol === 'https:' }),
-    clear: () => Cookies.remove('token'),
-};
-
-export { ApiError };
-
-export const authHeaders = (): Record<string, string> => {
-    const value = token.get();
-    return value ? { Authorization: `Bearer ${value}` } : {};
-};
+export class ApiError extends Error {
+    constructor(public status: number, message: string) {
+        super(message);
+    }
+}
 
 async function request<T>(method: string, path: string, payload?: unknown): Promise<T> {
     let response: Response;
     try {
-        response = await fetch(BASE + path, {
+        response = await fetch(`/api/${path}`, {
             method,
-            headers: { 'Content-Type': 'application/json', ...authHeaders() },
-            body: payload === undefined ? undefined : JSON.stringify(payload),
+            // The server only accepts writes declared as JSON, which other websites cannot send.
+            headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' },
+            body: method === 'GET' ? undefined : JSON.stringify(payload ?? {}),
         });
     } catch {
         throw new ApiError(0, 'Network error. Please check your connection.');
@@ -36,42 +24,52 @@ async function request<T>(method: string, path: string, payload?: unknown): Prom
     return json.data as T;
 }
 
-type Session = User & { token: string };
 export type ProjectInput = { name: string; description: string; color: string };
+export type TaskInput = Partial<TaskDraft> & { assignee?: string | null };
 
-const remote = {
-    register: (data: { name: string; email: string; password: string }) =>
-        request<Session>('POST', '/auth/register', data),
-    login: (data: { email: string; password: string }) => request<Session>('POST', '/auth/login', data),
-    me: () => request<User>('GET', '/auth/me'),
+export const api = {
+    register: (data: { name: string; email: string; password: string }) => request<User>('POST', 'auth/register', data),
+    login: (data: { email: string; password: string }) => request<User>('POST', 'auth/login', data),
+    logout: () => request<null>('POST', 'auth/logout'),
+    me: () => request<User | null>('GET', 'me'),
+    updateMe: (data: { name: string; title: string; color: string }) => request<User>('PATCH', 'me', data),
+    changePassword: (data: { current: string; next: string }) => request<null>('POST', 'me/password', data),
+    signOutOthers: () => request<{ ended: number }>('POST', 'me/signout-others'),
+    deleteAccount: (password: string) => request<null>('DELETE', 'me', { password }),
+    exportData: () => request<unknown>('GET', 'me/export'),
 
-    projects: () => request<ProjectSummary[]>('GET', '/projects'),
-    project: (id: string) => request<Project>('GET', `/projects/${id}`),
-    createProject: (data: ProjectInput) => request<Project>('POST', '/projects', data),
-    updateProject: (id: string, data: ProjectInput) => request<Project>('PUT', `/projects/${id}`, data),
-    deleteProject: (id: string) => request<unknown>('DELETE', `/projects/${id}`),
+    overview: () => request<Overview>('GET', 'overview'),
+    addExample: (today: string) => request<null>('POST', 'example', { today }),
 
-    allTasks: () => request<Task[]>('GET', '/tasks'),
-    tasks: (projectId: string) => request<Task[]>('GET', `/projects/${projectId}/tasks`),
-    createTask: (projectId: string, data: Partial<TaskDraft>) =>
-        request<Task>('POST', `/projects/${projectId}/tasks`, data),
-    updateTask: (id: string, data: Partial<TaskDraft>) => request<Task>('PUT', `/tasks/${id}`, data),
-    deleteTask: (id: string) => request<unknown>('DELETE', `/tasks/${id}`),
+    project: (id: string) => request<ProjectDetail>('GET', `projects/${id}`),
+    version: (id: string) => request<{ version: number }>('GET', `projects/${id}/version`),
+    createProject: (data: ProjectInput) => request<Project>('POST', 'projects', data),
+    updateProject: (id: string, data: Partial<ProjectInput> & { archived?: boolean }) => request<Project>('PATCH', `projects/${id}`, data),
+    deleteProject: (id: string) => request<null>('DELETE', `projects/${id}`),
+
+    createTask: (projectId: string, data: TaskInput) => request<Task>('POST', `projects/${projectId}/tasks`, data),
+    task: (id: string) => request<TaskDetail>('GET', `tasks/${id}`),
+    updateTask: (id: string, data: TaskInput) => request<Task>('PATCH', `tasks/${id}`, data),
+    deleteTask: (id: string) => request<null>('DELETE', `tasks/${id}`),
     moveTask: (projectId: string, taskId: string, status: Status, index: number) =>
-        request<unknown>('PUT', `/projects/${projectId}/board`, { taskId, status, index }),
+        request<unknown>('PUT', `projects/${projectId}/board`, { taskId, status, index }),
+    comment: (taskId: string, body: string) => request<null>('POST', `tasks/${taskId}/comments`, { body }),
+    deleteComment: (id: string) => request<null>('DELETE', `comments/${id}`),
 
     parse: (projectId: string, text: string, today: string) =>
-        request<{ draft: TaskDraft; source: Source }>('POST', `/projects/${projectId}/parse`, { text, today }),
+        request<{ draft: TaskDraft; source: Source }>('POST', `projects/${projectId}/parse`, { text, today }),
     breakdown: (title: string, description: string) =>
-        request<{ subtasks: string[]; source: Source }>('POST', '/ai/breakdown', { title, description }),
+        request<{ subtasks: string[]; source: Source }>('POST', 'ai/breakdown', { title, description }),
+
+    invite: (projectId: string, data: { email: string; role: string }) =>
+        request<{ token: string }>('POST', `projects/${projectId}/invites`, data),
+    revokeInvite: (projectId: string, id: string) => request<null>('DELETE', `projects/${projectId}/invites/${id}`),
+    lookInvite: (token: string) =>
+        request<{ project: string; color: string; role: string; inviter: string; locked: boolean }>('GET', `invites/${token}`),
+    acceptInvite: (token: string) => request<{ project: string }>('POST', `invites/${token}/accept`),
+    setRole: (projectId: string, userId: string, role: string) => request<null>('PATCH', `projects/${projectId}/members/${userId}`, { role }),
+    removeMember: (projectId: string, userId: string) => request<null>('DELETE', `projects/${projectId}/members/${userId}`),
+
+    notifications: () => request<Notice[]>('GET', 'notifications'),
+    markRead: (id?: string) => request<null>('POST', 'notifications/read', id ? { id } : {}),
 };
-
-export type Api = typeof remote;
-
-/** In the demo every call is answered in the browser; otherwise it goes to the server. */
-export const api = Object.fromEntries(
-    (Object.keys(remote) as (keyof Api)[]).map((name) => [
-        name,
-        (...args: unknown[]) => ((isDemo() ? demoApi : remote)[name] as (...a: unknown[]) => unknown)(...args),
-    ]),
-) as Api;

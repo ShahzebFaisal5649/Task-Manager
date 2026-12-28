@@ -1,4 +1,4 @@
-export const STATUSES = ['todo', 'in-progress', 'done'] as const;
+export const STATUSES = ['todo', 'in-progress', 'review', 'done'] as const;
 export const PRIORITIES = ['low', 'medium', 'high'] as const;
 
 export type Status = (typeof STATUSES)[number];
@@ -7,6 +7,7 @@ export type Priority = (typeof PRIORITIES)[number];
 export const STATUS_LABEL: Record<Status, string> = {
     todo: 'To do',
     'in-progress': 'In progress',
+    review: 'In review',
     done: 'Done',
 };
 
@@ -29,8 +30,27 @@ export interface TaskDraft {
 export interface Task extends TaskDraft {
     _id: string;
     project: string;
+    number: number;
     order: number;
+    assignee: string | null;
     createdAt: string;
+    updatedAt: string;
+    completedAt: string | null;
+    comments: number;
+}
+
+export type Role = 'viewer' | 'member' | 'admin' | 'owner';
+
+export interface User {
+    _id: string;
+    name: string;
+    email: string;
+    title: string;
+    color: string;
+}
+
+export interface Member extends User {
+    role: Role;
 }
 
 export interface Project {
@@ -38,14 +58,69 @@ export interface Project {
     name: string;
     description: string;
     color: string;
+    key: string;
+    archived: boolean;
+    role: Role;
+    version: number;
 }
 
-export interface ProjectSummary extends Project {
-    counts: Record<Status, number>;
+export interface ProjectWithTeam extends Project {
+    members: Member[];
 }
 
-export interface User {
+export interface Activity {
     _id: string;
-    name: string;
+    project: string;
+    task: string | null;
+    who: string;
+    color: string;
+    text: string;
+    at: string;
+}
+
+export interface Overview {
+    projects: ProjectWithTeam[];
+    tasks: Task[];
+    activity: Activity[];
+    unread: number;
+}
+
+export interface Invite {
+    _id: string;
     email: string;
+    role: Role;
+    expiresAt: string;
+}
+
+export interface ProjectDetail {
+    project: Project;
+    tasks: Task[];
+    members: Member[];
+    activity: Activity[];
+    invites: Invite[];
+}
+
+export interface Comment {
+    _id: string;
+    body: string;
+    who: string;
+    color: string;
+    mine: boolean;
+    at: string;
+}
+
+export interface TaskDetail {
+    task: Task;
+    role: Role;
+    comments: Comment[];
+    history: { _id: string; who: string; text: string; at: string }[];
+}
+
+export interface Notice {
+    _id: string;
+    title: string;
+    body: string;
+    link: string;
+    read: boolean;
+    at: string;
 }

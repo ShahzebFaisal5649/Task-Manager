@@ -1,26 +1,31 @@
-import type { Metadata } from 'next';
-import { Toaster } from 'react-hot-toast';
-import { AuthProvider } from '@/context/AuthContext';
+import type { Metadata, Viewport } from 'next';
+import { Toaster } from '@/components/ui';
+import { AuthProvider } from '@/context/Auth';
 import '@fontsource/schibsted-grotesk/400.css';
 import '@fontsource/schibsted-grotesk/500.css';
 import '@fontsource/schibsted-grotesk/600.css';
 import '@fontsource/schibsted-grotesk/700.css';
+import '@fontsource-variable/fraunces';
 import './globals.css';
 
 export const metadata: Metadata = {
     title: 'TaskFlow',
-    description: 'Kanban task manager with drag and drop, live updates and plain-English task creation',
+    description: 'Team task boards with drag and drop, deadlines, roles and plain-English task entry',
 };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
+
+// Runs before the first paint so a dark-theme reader never sees a white flash.
+const THEME = `try{var t=localStorage.getItem('taskflow:theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
     return (
-        <html lang="en">
+        <html lang="en" suppressHydrationWarning>
+            <head>
+                <script dangerouslySetInnerHTML={{ __html: THEME }} />
+            </head>
             <body>
                 <AuthProvider>{children}</AuthProvider>
-                <Toaster
-                    position="bottom-right"
-                    toastOptions={{ style: { background: '#16191f', color: '#fff', borderRadius: 6 } }}
-                />
+                <Toaster />
             </body>
         </html>
     );

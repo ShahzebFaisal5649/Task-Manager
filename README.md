@@ -1,35 +1,28 @@
 # TaskFlow
 
-A Kanban task manager built with Next.js, TypeScript and MongoDB. Drag tasks between columns, watch changes from another tab or device appear on their own, and create tasks by typing a sentence.
+Team task boards built with Next.js, TypeScript and Postgres: projects with their own people and roles, drag and drop, deadlines, comments, notifications and plain-English task entry.
 
-![Project board](docs/board.jpg)
-
-## Try it without a database
-
-Choose **Open the demo board** on the sign-in page. The demo is clearly labelled, uses invented tasks and answers every request in the browser from `localStorage`, so it works on a deployment with no database at all. Nothing is sent to a server, and it is not shared between devices.
+![Home](docs/dashboard.jpg)
 
 ## What it does
 
-- **Projects and tasks** with priority, due date, tags and a checklist of steps.
-- **Drag and drop board** (mouse, touch and keyboard: focus a card, press Space, use the arrows, press Space again). Order is saved.
-- **Live updates:** the board listens to a server-sent event stream and reloads when anything changes it.
-- **Plain-English tasks:** "Email the venue next Friday, high priority #events" becomes a task with a date, priority and tag. You see a preview before anything is saved.
-- **Suggested steps** for a task.
-- **Accounts** with hashed passwords and JWT sessions; every record is scoped to its owner.
-- **Find and review:** search and filter by priority, tag and date, or switch to a list ordered by due date.
-- **Workload view (3D):** one stack per project and column, one slab per task, coloured by priority, with overdue work outlined.
-- **Edit projects** and **export a board as CSV** (cells that would run as spreadsheet formulas are neutralised).
-- Works on phones and desktops.
+- **Accounts** with scrypt-hashed passwords and server-side sessions in an HttpOnly cookie.
+- **Projects and teams.** Invite people with a private link (no email is sent) as admin, member or viewer. Owners can hand over, archive or delete a project.
+- **Tasks** with priority, due date, assignee, tags, a checklist of steps, comments and a history.
+- **Board** with four stages (mouse, touch and keyboard: focus a card, press Space, use the arrows, press Space again). Open boards pick up other people's changes within a few seconds.
+- **Plain-English entry:** "Email the venue next Friday, high priority #events" becomes a task with a date, priority and tag, previewed before it is saved.
+- **My tasks, Calendar, Insights, Notifications**, a command palette (Ctrl+K), light and dark themes, CSV and JSON export.
+- **Three 3D views** (three.js): the live board on the home page, a workload stack on the dashboard and a six-week landscape of deadlines on the calendar.
 
-| Dashboard | Plain-English preview |
+| Board | Calendar |
 | --- | --- |
-| ![Dashboard](docs/dashboard.jpg) | ![Preview of a task read from a sentence](docs/smart-add.jpg) |
+| ![Board](docs/board.jpg) | ![Calendar](docs/calendar.jpg) |
 
 <img src="docs/mobile.jpg" alt="Board on a phone" width="260">
 
 ## Run it
 
-You need Node.js 20.19 or newer.
+Node.js 20.19 or newer.
 
 ```bash
 git clone https://github.com/ShahzebFaisal5649/Task-Manager.git
@@ -38,25 +31,17 @@ npm install
 npm run dev:local
 ```
 
-Open http://localhost:3000. `dev:local` starts a temporary in-memory MongoDB (downloaded once on first use), so there is nothing else to install. The data disappears when you stop it.
-
-To keep your data, copy `.env.example` to `.env.local`, fill in `MONGODB_URI` and `JWT_SECRET`, and run `npm run dev`.
+Open http://localhost:3000. `dev:local` uses an embedded Postgres (PGlite) stored in `.data/`, so there is nothing else to install.
 
 ### Environment variables
 
 | Name | Required | Purpose |
 | --- | --- | --- |
-| `MONGODB_URI` | yes | MongoDB connection string |
-| `JWT_SECRET` | yes | Signs sign-in tokens. Use a long random value |
+| `DATABASE_URL` | when deployed | Postgres connection string. Tables are created on first use in the `taskflow` schema |
 | `GEMINI_API_KEY` | no | Lets Gemini read sentences and suggest steps |
 | `GEMINI_MODEL` | no | Defaults to `gemini-3.5-flash-lite` |
 
-Without `GEMINI_API_KEY`:
-
-- Sentences are read by a small built-in parser. It understands English dates (`today`, `tomorrow`, weekdays, `in 3 days`, `5 Jan`, `2026-03-20`), `urgent` / `high priority` / `low priority`, `in progress` and `#tags`. Anything it does not recognise stays in the title.
-- "Suggest steps" only splits a list you wrote yourself ("book venue, send invites and order food").
-
-With a key, the text you type is sent to Google's Gemini API.
+Without `GEMINI_API_KEY`, sentences are read by a built-in parser (English dates, priority words, `in progress`, `#tags`) and "Suggest steps" splits a list you wrote yourself. With a key, the text you type is sent to Google's Gemini API.
 
 ## Check it
 
@@ -67,26 +52,26 @@ npm test
 npm run build
 ```
 
-The tests cover the sentence parser, board reordering, the Gemini fallback (with a fake `fetch`; no real calls) and the API route handlers against an in-memory MongoDB, including that one user cannot reach another's data. CI runs the same four commands.
+The API tests run the real request handler against PGlite: accounts, rate limits, cross-account access, every role, invites and account deletion. CI runs the same four commands.
 
 ## How it is put together
 
 ```
 task-manager-mern/frontend/
-  app/          pages and API routes
-  components/   board, cards, dialogs, forms
-  lib/          models, auth, validation, parser, Gemini client
+  app/          pages; app/api/[...path] hands every API call to server/
+  server/       database, schema, sessions, routes
+  components/   board, dialogs, shell
+  three/        the 3D views
+  lib/          types, validation, parser, Gemini client
   tests/        Vitest
 ```
 
-Live updates work by keeping a version number on each project. Every change raises it; the event stream checks it once a second and closes after 50 seconds so it fits serverless time limits, then the browser reconnects. This also works with several server instances.
-
 ## Deploy
 
-On Vercel, set the root directory to `task-manager-mern/frontend`. Without environment variables only the demo works; add the variables above for real accounts. Each open board holds one streaming request that reads the database once a second, which is fine for personal use but worth changing (for example to MongoDB change streams) for many users.
+On Vercel, set the root directory to `task-manager-mern/frontend` and add `DATABASE_URL`. Without it the site loads but sign-up and sign-in answer with a clear "database is not set" error.
 
 ## Known limits
 
-- One owner per project; no sharing with other people.
-- No password reset or email verification. Repeated failed sign-ins are slowed, but only per server instance.
-- The session token is kept in a cookie readable by JavaScript.
+- No email: invite links are passed on by hand, addresses are not verified and there is no password reset.
+- Open boards check for changes every four seconds rather than holding a live connection.
+- Data from the earlier MongoDB version is not migrated.

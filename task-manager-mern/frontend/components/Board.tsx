@@ -18,62 +18,74 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalList
 import { CSS } from '@dnd-kit/utilities';
 import { useState } from 'react';
 import { column } from '@/lib/board';
-import { type Status, STATUS_LABEL, STATUSES, type Task } from '@/lib/types';
+import { type Member, type Status, STATUS_LABEL, STATUSES, type Task } from '@/lib/types';
+import { Icon } from './Icon';
 import { TaskCard } from './TaskCard';
-
-const DOT: Record<Status, string> = { todo: 'bg-muted', 'in-progress': 'bg-accent', done: 'bg-ok' };
 
 interface Props {
     tasks: Task[];
+    code: string;
+    members: Member[];
+    readOnly: boolean;
     /** When set, only these tasks are shown; positions are still worked out over the whole column. */
     visible?: Set<string>;
     onMove: (id: string, status: Status, index: number) => void;
     onOpen: (task: Task) => void;
+    onAdd: (status: Status) => void;
     onDragging: (dragging: boolean) => void;
 }
 
-function SortableCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
-    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task._id });
+function SortableCard({ task, onOpen, readOnly, ...card }: { task: Task; code: string; person?: Member; readOnly: boolean; onOpen: () => void }) {
+    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task._id, disabled: readOnly });
     return (
         <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}>
             <TaskCard
                 task={task}
+                {...card}
                 onOpen={onOpen}
                 {...attributes}
                 {...listeners}
+                tabIndex={0}
+                aria-disabled={false}
                 onKeyDown={(e) => {
                     // Enter opens the task; Space picks it up and drops it.
                     if (e.key === 'Enter' && !isDragging) {
                         e.preventDefault(); // or the same key press submits the dialog that opens
                         onOpen();
-                    }
-                    else listeners?.onKeyDown?.(e);
+                    } else listeners?.onKeyDown?.(e);
                 }}
-                className={isDragging ? 'opacity-30' : ''}
+                className={isDragging ? 'ghost' : ''}
             />
         </li>
     );
 }
 
-function Column({ status, tasks, hidden, onOpen }: { status: Status; tasks: Task[]; hidden: number; onOpen: (task: Task) => void }) {
+function Column({ status, tasks, hidden, props }: { status: Status; tasks: Task[]; hidden: number; props: Props }) {
     const { setNodeRef, isOver } = useDroppable({ id: status });
+    const { code, members, readOnly, onOpen, onAdd } = props;
     return (
-        <section aria-label={STATUS_LABEL[status]} data-status={status} className="flex flex-col border-t-2 border-ink pt-3">
-            <h2 className="mb-3 flex items-center gap-2 px-1 text-sm font-semibold">
-                <span className={`h-2.5 w-2.5 ${DOT[status]}`} />
+        <section aria-label={STATUS_LABEL[status]} data-status={status} className={`lane lane-${status} ${isOver ? 'over' : ''}`}>
+            <h2>
+                <i />
                 {STATUS_LABEL[status]}
-                <span className="ml-auto text-muted tabular-nums">{tasks.length}</span>
+                <span>{tasks.length}</span>
+                {!readOnly && (
+                    <button className="icon-btn small" onClick={() => onAdd(status)} aria-label={`Add a task to ${STATUS_LABEL[status]}`}><Icon name="plus" size={15} /></button>
+                )}
             </h2>
             <SortableContext items={tasks.map((t) => t._id)} strategy={verticalListSortingStrategy}>
-                <ul ref={setNodeRef} className={`flex min-h-28 flex-1 flex-col gap-2.5 rounded p-0.5 transition-colors ${isOver ? 'bg-accent/10' : ''}`}>
+                <ul ref={setNodeRef}>
                     {tasks.map((task) => (
-                        <SortableCard key={task._id} task={task} onOpen={() => onOpen(task)} />
+                        <SortableCard
+                            key={task._id}
+                            task={task}
+                            code={`${code}-${task.number}`}
+                            person={members.find((m) => m._id === task.assignee)}
+                            readOnly={readOnly}
+                            onOpen={() => onOpen(task)}
+                        />
                     ))}
-                    {tasks.length === 0 && (
-                        <li className="rounded border border-dashed border-line p-6 text-center text-xs text-muted">
-                            {hidden ? `${hidden} hidden by filters` : 'Drop tasks here'}
-                        </li>
-                    )}
+                    {tasks.length === 0 && <li className="lane-empty">{hidden ? `${hidden} hidden by filters` : readOnly ? 'Nothing here' : 'Drop tasks here'}</li>}
                 </ul>
             </SortableContext>
         </section>
@@ -96,7 +108,8 @@ const columnKeys = (tasks: Task[]): KeyboardCoordinateGetter => (event, args) =>
     return rect ? { x: rect.left, y: rect.top } : args.currentCoordinates;
 };
 
-export function Board({ tasks, visible, onMove, onOpen, onDragging }: Props) {
+export function Board(props: Props) {
+    const { tasks, visible, code, onMove, onDragging } = props;
     const [active, setActive] = useState<Task | null>(null);
     const sensors = useSensors(
         useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -138,14 +151,14 @@ export function Board({ tasks, visible, onMove, onOpen, onDragging }: Props) {
 
     return (
         <DndContext id="board" sensors={sensors} collisionDetection={closestCorners} onDragStart={start} onDragEnd={end} onDragCancel={finish}>
-            <div className="grid items-stretch gap-4 md:grid-cols-3">
+            <div className="board">
                 {STATUSES.map((status) => {
                     const all = column(tasks, status);
                     const shown = visible ? all.filter((t) => visible.has(t._id)) : all;
-                    return <Column key={status} status={status} tasks={shown} hidden={all.length - shown.length} onOpen={onOpen} />;
+                    return <Column key={status} status={status} tasks={shown} hidden={all.length - shown.length} props={props} />;
                 })}
             </div>
-            <DragOverlay>{active && <TaskCard task={active} className="rotate-1 cursor-grabbing !border-accent shadow-lg" />}</DragOverlay>
+            <DragOverlay>{active && <TaskCard task={active} code={`${code}-${active.number}`} className="lifted" />}</DragOverlay>
         </DndContext>
     );
 }

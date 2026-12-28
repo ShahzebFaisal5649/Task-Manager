@@ -44,3 +44,6 @@ next-env.d.ts
 
 # keep the example
 !.env.example
+
+# local database
+/.data
