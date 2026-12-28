@@ -1,7 +1,8 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  /* config options here */
+    turbopack: { root: import.meta.dirname },
+    poweredByHeader: false,
 };
 
 export default nextConfig;
