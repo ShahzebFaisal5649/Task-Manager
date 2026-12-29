@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,7 +18,10 @@ import { ago } from '@/lib/dates';
 import { type Filters, isFiltering, matches, NO_FILTERS } from '@/lib/filter';
 import type { ProjectDetail, Status, TaskDraft } from '@/lib/types';
 
-const TABS = [['board', 'Board'], ['due', 'By due date'], ['activity', 'Activity'], ['team', 'Team'], ['settings', 'Settings']] as const;
+// Loaded only when the tab is opened, so the board does not pay for three.js.
+const ProjectStacks = dynamic(() => import('@/three/ProjectStacks'), { ssr: false, loading: () => <Spinner label="Loading the 3D view" /> });
+
+const TABS = [['board', 'Board'], ['3d', '3D view'], ['due', 'By due date'], ['activity', 'Activity'], ['team', 'Team'], ['settings', 'Settings']] as const;
 type Tab = (typeof TABS)[number][0];
 
 export default function ProjectPage() {
@@ -141,7 +145,7 @@ export default function ProjectPage() {
                 ))}
             </div>
 
-            {(tab === 'board' || tab === 'due') && (
+            {(tab === 'board' || tab === '3d' || tab === 'due') && (
                 <>
                     {!readOnly && <SmartAdd projectId={id} onAdded={refresh} onEdit={setDrafting} />}
                     {readOnly && <p className="note">You are a viewer here: open any task to read it and comment.</p>}
@@ -168,7 +172,9 @@ export default function ProjectPage() {
                         </select>
                         {visible && <button className="btn ghost" onClick={() => { setFilters(NO_FILTERS); setMineOnly(''); }}>Clear ({visible.size} of {tasks.length})</button>}
                     </div>
-                    {tab === 'due' ? (
+                    {tab === '3d' ? (
+                        <ProjectStacks tasks={visible ? tasks.filter((t) => visible.has(t._id)) : tasks} code={project.key} onOpen={(t) => openTask(t._id)} />
+                    ) : tab === 'due' ? (
                         <Agenda tasks={visible ? tasks.filter((t) => visible.has(t._id)) : tasks} projects={[{ ...project, members }]} />
                     ) : (
                         <Board

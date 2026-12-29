@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useWorkspace } from '@/context/Workspace';
 import { api } from '@/lib/api';
 import { DUE_GROUPS, dueGroup } from '@/lib/filter';
@@ -14,8 +15,10 @@ export function TaskRow({ task, project, onChanged }: { task: Task; project?: Pr
     const done = task.status === 'done';
     const person = project?.members.find((m) => m._id === task.assignee);
     const readOnly = !project || project.role === 'viewer';
+    const [turning, setTurning] = useState(false);
 
     const tick = async () => {
+        setTurning(!done);
         try {
             await api.updateTask(task._id, { status: done ? 'todo' : 'done' });
             await reload();
@@ -28,7 +31,7 @@ export function TaskRow({ task, project, onChanged }: { task: Task; project?: Pr
 
     return (
         <li className={`row ${done ? 'is-done' : ''}`}>
-            <button className="tick" aria-pressed={done} aria-label={done ? `Reopen ${task.title}` : `Complete ${task.title}`} disabled={readOnly} onClick={tick}>
+            <button className={turning ? 'tick turning' : 'tick'} onAnimationEnd={() => setTurning(false)} aria-pressed={done} aria-label={done ? `Reopen ${task.title}` : `Complete ${task.title}`} disabled={readOnly} onClick={tick}>
                 <Icon name="check" size={13} />
             </button>
             <button className="row-main" onClick={() => openTask(task._id)}>

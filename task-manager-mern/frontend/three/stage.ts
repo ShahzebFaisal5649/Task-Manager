@@ -26,7 +26,11 @@ interface Options {
 export function createStage({ host, camera, onResize, onFrame }: Options): Stage | null {
     let renderer: THREE.WebGLRenderer;
     try {
-        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        // Ask the browser first: three.js writes to the console when it cannot get a context itself.
+        const surface = document.createElement('canvas');
+        const context = surface.getContext('webgl2', { antialias: true, alpha: true });
+        if (!context) return null;
+        renderer = new THREE.WebGLRenderer({ canvas: surface, context, antialias: true, alpha: true });
     } catch {
         return null;
     }
@@ -115,6 +119,36 @@ export function createStage({ host, camera, onResize, onFrame }: Options): Stage
             renderer.forceContextLoss();
             canvas.remove();
         },
+    };
+}
+
+/**
+ * HTML labels pinned to points in the scene: they stay sharp and readable at any width,
+ * which text painted into a texture does not.
+ */
+export function pins(host: HTMLElement) {
+    const all: { element: HTMLSpanElement; at: THREE.Vector3 }[] = [];
+    const point = new THREE.Vector3();
+    return {
+        add(text: string, at: THREE.Vector3, className = '') {
+            const element = document.createElement('span');
+            element.className = `pin ${className}`;
+            element.textContent = text;
+            element.setAttribute('aria-hidden', 'true');
+            host.appendChild(element);
+            all.push({ element, at });
+        },
+        place(camera: THREE.Camera) {
+            camera.updateMatrixWorld();
+            const { clientWidth, clientHeight } = host;
+            for (const { element, at } of all) {
+                point.copy(at).project(camera);
+                const half = element.offsetWidth / 2;
+                const x = Math.max(half + 2, Math.min(clientWidth - half - 2, ((point.x + 1) / 2) * clientWidth));
+                element.style.transform = `translate(${x - half}px, ${((1 - point.y) / 2) * clientHeight - element.offsetHeight / 2}px)`;
+            }
+        },
+        remove: () => all.forEach(({ element }) => element.remove()),
     };
 }
 

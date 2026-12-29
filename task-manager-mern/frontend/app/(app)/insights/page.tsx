@@ -1,11 +1,14 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { Avatar, CountUp, Empty, Reveal, Spinner } from '@/components/ui';
 import { liveTasks, useWorkspace } from '@/context/Workspace';
 import { PRIORITY_COLOR } from '@/lib/colors';
 import { addDays, formatDue, localToday, weekStart } from '@/lib/dates';
 import { PRIORITIES, STATUS_LABEL, STATUSES, type Task } from '@/lib/types';
+
+const PeopleWeeks = dynamic(() => import('@/three/PeopleWeeks'), { ssr: false, loading: () => <Spinner label="Loading the 3D view" /> });
 
 const localDay = (iso: string) => localToday(new Date(iso));
 
@@ -58,6 +61,12 @@ export default function Insights() {
                         <div><dt>Average days to finish</dt><dd>{age.length ? average.toFixed(1) : '—'}</dd></div>
                         <div><dt>Open with nobody on it</dt><dd><CountUp value={nobody} /></dd></div>
                     </dl>
+                    <Reveal>
+                        <section className="panel flush">
+                            <h2 className="panel-title">Who is due what, and when</h2>
+                            <PeopleWeeks key={projectId} tasks={tasks} members={[...people.values()]} projects={data.projects} />
+                        </section>
+                    </Reveal>
                     <Reveal>
                         <section className="panel">
                             <h2 className="panel-title">Added and finished, last 8 weeks <span className="legend"><span><i className="made" />added</span><span><i className="closed" />finished</span></span></h2>

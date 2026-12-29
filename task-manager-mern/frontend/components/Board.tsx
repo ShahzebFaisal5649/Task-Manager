@@ -35,7 +35,7 @@ interface Props {
     onDragging: (dragging: boolean) => void;
 }
 
-function SortableCard({ task, onOpen, readOnly, ...card }: { task: Task; code: string; person?: Member; readOnly: boolean; onOpen: () => void }) {
+function SortableCard({ task, onOpen, readOnly, arrival = '', ...card }: { task: Task; code: string; person?: Member; readOnly: boolean; arrival?: string; onOpen: () => void }) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task._id, disabled: readOnly });
     return (
         <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}>
@@ -54,13 +54,13 @@ function SortableCard({ task, onOpen, readOnly, ...card }: { task: Task; code: s
                         onOpen();
                     } else listeners?.onKeyDown?.(e);
                 }}
-                className={isDragging ? 'ghost' : ''}
+                className={isDragging ? 'ghost' : arrival}
             />
         </li>
     );
 }
 
-function Column({ status, tasks, hidden, props }: { status: Status; tasks: Task[]; hidden: number; props: Props }) {
+function Column({ status, tasks, hidden, arrived, props }: { status: Status; tasks: Task[]; hidden: number; arrived: ReturnType<typeof useArrivals>; props: Props }) {
     const { setNodeRef, isOver } = useDroppable({ id: status });
     const { code, members, readOnly, onOpen, onAdd } = props;
     return (
@@ -82,6 +82,7 @@ function Column({ status, tasks, hidden, props }: { status: Status; tasks: Task[
                             code={`${code}-${task.number}`}
                             person={members.find((m) => m._id === task.assignee)}
                             readOnly={readOnly}
+                            arrival={arrived[task._id]}
                             onOpen={() => onOpen(task)}
                         />
                     ))}
@@ -108,9 +109,25 @@ const columnKeys = (tasks: Task[]): KeyboardCoordinateGetter => (event, args) =>
     return rect ? { x: rect.left, y: rect.top } : args.currentCoordinates;
 };
 
+/** Cards that have changed column since the board was opened, so their arrival can be animated. */
+function useArrivals(tasks: Task[]) {
+    const [seen, setSeen] = useState(tasks);
+    const [arrived, setArrived] = useState<Record<string, 'landed' | 'finished'>>({});
+    if (tasks !== seen) {
+        setSeen(tasks);
+        const before = new Map(seen.map((t) => [t._id, t.status]));
+        const moved = tasks.filter((t) => before.has(t._id) && before.get(t._id) !== t.status);
+        if (moved.length) {
+            setArrived({ ...arrived, ...Object.fromEntries(moved.map((t) => [t._id, t.status === 'done' ? 'finished' : 'landed'] as const)) });
+        }
+    }
+    return arrived;
+}
+
 export function Board(props: Props) {
     const { tasks, visible, code, onMove, onDragging } = props;
     const [active, setActive] = useState<Task | null>(null);
+    const arrived = useArrivals(tasks);
     const sensors = useSensors(
         useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
         // A short press before dragging keeps the page scrollable on phones.
@@ -155,7 +172,7 @@ export function Board(props: Props) {
                 {STATUSES.map((status) => {
                     const all = column(tasks, status);
                     const shown = visible ? all.filter((t) => visible.has(t._id)) : all;
-                    return <Column key={status} status={status} tasks={shown} hidden={all.length - shown.length} props={props} />;
+                    return <Column key={status} status={status} tasks={shown} hidden={all.length - shown.length} arrived={arrived} props={props} />;
                 })}
             </div>
             <DragOverlay>{active && <TaskCard task={active} code={`${code}-${active.number}`} className="lifted" />}</DragOverlay>
