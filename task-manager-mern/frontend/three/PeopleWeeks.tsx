@@ -9,7 +9,7 @@ import { PRIORITY_COLOR } from '@/lib/colors';
 import { localToday } from '@/lib/dates';
 import type { Member, ProjectWithTeam, Task } from '@/lib/types';
 import { BUCKETS, workload } from '@/lib/workload';
-import { createStage, easeOut, pins } from './stage';
+import { cardStock, createStage, easeOut, fitDistance, gestures, mat, pins, tabletop } from './stage';
 
 const COL = 1.5;
 const ROW = 1.5;
@@ -34,31 +34,25 @@ export default function PeopleWeeks({ tasks, members, projects }: { tasks: Task[
         const host = holder.current;
         if (!host) return;
         const rows: [string, string, Task['priority'][][]][] = JSON.parse(picture);
-        const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+        const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 200);
         const narrow = host.clientWidth < 600;
         const depth = rows.length * ROW;
-        const width = BUCKETS.length * COL;
-        const left = narrow ? 1.5 : 3.4;
+        const nameSpace = narrow ? 1.4 : 3.4;
+        const left = -(BUCKETS.length / 2) * COL - nameSpace;
+        const right = (BUCKETS.length / 2) * COL + 0.2;
         const tallest = Math.max(1, ...rows.flatMap(([, , cells]) => cells.map((c) => Math.min(MOST, c.length))));
         const x = (bucket: number) => (bucket - (BUCKETS.length - 1) / 2) * COL;
         const z = (row: number) => (row - (rows.length - 1) / 2) * ROW;
         const towers: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
         const labels = pins(host);
-        let angle = 0.14;
+        const bounds = new THREE.Box3(new THREE.Vector3(left, -0.3, -depth / 2 - 0.4), new THREE.Vector3(right, tallest * SLICE + 0.5, depth / 2 + 1.1));
+        const target = bounds.getCenter(new THREE.Vector3());
+        const towards = new THREE.Vector3();
+        let angle = 0.12;
 
         const stage = createStage({
             host,
             camera,
-            onResize(w, h) {
-                const aspect = w / h;
-                const tall = depth * 0.72 + tallest * SLICE * 0.8 + 2.4;
-                const half = Math.max((width + left + 0.8) / 2, (tall / 2) * aspect);
-                camera.left = -half;
-                camera.right = half;
-                camera.top = half / aspect;
-                camera.bottom = -half / aspect;
-                camera.updateProjectionMatrix();
-            },
             onFrame(time) {
                 if (!stage) return false;
                 towers.forEach((tower, i) => {
@@ -66,10 +60,10 @@ export default function PeopleWeeks({ tasks, members, projects }: { tasks: Task[
                     tower.position.y = (tower.userData.rest as number) * t;
                     tower.scale.y = Math.max(0.01, t);
                 });
-                const swing = stage.reduced ? 0 : (1 - easeOut(time / 1.4)) * 0.45;
-                const centre = new THREE.Vector3(-left / 2, tallest * SLICE * 0.35, 0.35);
-                camera.position.set(Math.sin(angle + swing) * 18, 19, Math.cos(angle + swing) * 22).add(centre);
-                camera.lookAt(centre);
+                const swing = stage.reduced ? 0 : (1 - easeOut(time / 1.4)) * 0.4;
+                towards.set(Math.sin(angle + swing) * 0.6, narrow ? 1 : 0.78, Math.cos(angle + swing) * 0.66).normalize();
+                camera.position.copy(target).addScaledVector(towards, fitDistance(camera, towards, bounds, target) * 1.02);
+                camera.lookAt(target);
                 labels.place(camera);
                 return !stage.reduced && time < 1.6;
             },
@@ -79,62 +73,52 @@ export default function PeopleWeeks({ tasks, members, projects }: { tasks: Task[
             return;
         }
 
+        const dark = theme === 'dark';
         const slice = new RoundedBoxGeometry(1, SLICE - 0.05, 0.9, 2, 0.05);
-        const tile = new THREE.BoxGeometry(COL - 0.12, 0.06, ROW - 0.16);
-        const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.14 }));
-        floor.rotation.x = -Math.PI / 2;
-        floor.position.y = -0.05;
-        floor.receiveShadow = true;
-        stage.scene.add(floor);
+        const table = tabletop(right - left, depth + 1.6, dark);
+        table.position.x = (left + right) / 2;
+        table.position.z = 0.35;
+        stage.scene.add(table);
         const tiles: THREE.Mesh[] = [];
 
         rows.forEach(([person, name, cells], row) => {
             const initials = name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
-            labels.add(narrow ? (person ? initials : '?') : name.length > 18 ? `${name.slice(0, 17)}…` : name, new THREE.Vector3(x(0) - COL / 2 - left / 2, 0, z(row)));
+            labels.add(narrow ? (person ? initials : '?') : name.length > 18 ? `${name.slice(0, 17)}…` : name, new THREE.Vector3(left + 0.2, 0.1, z(row)), 'row-pin', 'left');
             cells.forEach((priorities, bucket) => {
-                const plate = new THREE.Mesh(tile, new THREE.MeshLambertMaterial({ color: theme === 'dark' ? (bucket ? '#33363d' : '#43302d') : bucket ? '#dcdad2' : '#e6d3cc' }));
-                plate.position.set(x(bucket), 0, z(row));
-                plate.receiveShadow = true;
-                plate.userData = { person, bucket };
-                tiles.push(plate);
-                stage.scene.add(plate);
+                const pad = mat(COL - 0.14, ROW - 0.18, bucket ? (dark ? '#2f332f' : '#e8e0cf') : dark ? '#4a302a' : '#e3bfae');
+                pad.position.x = x(bucket);
+                pad.position.z = z(row);
+                pad.userData = { person, bucket };
+                tiles.push(pad);
+                stage.scene.add(pad);
                 priorities.slice(0, MOST).forEach((priority, level) => {
-                    const mesh = new THREE.Mesh(slice, new THREE.MeshStandardMaterial({ color: PRIORITY_COLOR[priority], roughness: 0.55 }));
-                    mesh.position.set(x(bucket), 0.04 + level * SLICE + SLICE / 2, z(row));
+                    const mesh = new THREE.Mesh(slice, cardStock(PRIORITY_COLOR[priority]));
+                    mesh.position.set(x(bucket), 0.08 + level * SLICE + SLICE / 2, z(row));
                     mesh.castShadow = true;
+                    mesh.receiveShadow = true;
                     mesh.userData = { person, bucket, rest: mesh.position.y };
                     towers.push(mesh);
                     stage.scene.add(mesh);
                 });
                 if (priorities.length) {
-                    labels.add(String(priorities.length), new THREE.Vector3(x(bucket), Math.min(MOST, priorities.length) * SLICE + 0.45, z(row)), 'count-pin');
+                    labels.add(String(priorities.length), new THREE.Vector3(x(bucket), Math.min(MOST, priorities.length) * SLICE + 0.5, z(row)), 'count-pin');
                 }
             });
         });
-        BUCKETS.forEach(({ label, short }, bucket) => labels.add(narrow ? short : label, new THREE.Vector3(x(bucket), 0, depth / 2 + 0.55), 'lane-pin'));
+        BUCKETS.forEach(({ label, short }, bucket) => labels.add(narrow ? short : label, new THREE.Vector3(x(bucket), 0.1, depth / 2 + 0.65), 'lane-pin'));
 
         const targets = [...towers, ...tiles];
-        let drag: { x: number; moved: boolean } | null = null;
-        const down = (e: PointerEvent) => (drag = { x: e.clientX, moved: false });
-        const move = (e: PointerEvent) => {
-            if (drag && Math.abs(e.clientX - drag.x) > 6) drag.moved = true;
-            if (drag?.moved) {
-                angle = Math.max(-0.6, Math.min(0.6, angle - (e.clientX - drag.x) * 0.005));
-                drag.x = e.clientX;
+        gestures(stage.canvas, {
+            tap: (e) => {
+                const hit = stage.pick(e, camera, targets);
+                if (hit) setPicked({ person: hit.userData.person as string, bucket: hit.userData.bucket as number });
+            },
+            drag: (pixels) => {
+                angle = Math.max(-0.6, Math.min(0.6, angle - pixels * 0.005));
                 stage.request();
-            } else stage.canvas.style.cursor = stage.pick(e, camera, targets) ? 'pointer' : 'grab';
-        };
-        const up = (e: PointerEvent) => {
-            const hit = drag && !drag.moved ? stage.pick(e, camera, targets) : null;
-            drag = null;
-            if (hit) setPicked({ person: hit.userData.person as string, bucket: hit.userData.bucket as number });
-        };
-        const leave = () => (drag = null);
-        stage.canvas.addEventListener('pointerdown', down);
-        stage.canvas.addEventListener('pointermove', move);
-        stage.canvas.addEventListener('pointerup', up);
-        stage.canvas.addEventListener('pointerleave', leave);
-        stage.canvas.addEventListener('pointercancel', leave);
+            },
+            hover: (e) => (stage.canvas.style.cursor = e && stage.pick(e, camera, targets) ? 'pointer' : 'grab'),
+        });
         return () => {
             labels.remove();
             stage.dispose();

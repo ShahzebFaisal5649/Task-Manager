@@ -6,6 +6,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Board } from '@/components/Board';
 import { EMPTY_DRAFT, NewTask, ProjectFields } from '@/components/Forms';
+import { Icon } from '@/components/Icon';
 import { SmartAdd } from '@/components/SmartAdd';
 import { Agenda } from '@/components/TaskList';
 import { Team } from '@/components/Team';
@@ -14,7 +15,7 @@ import { useWorkspace } from '@/context/Workspace';
 import { api } from '@/lib/api';
 import { moveTask } from '@/lib/board';
 import { downloadCsv } from '@/lib/csv';
-import { ago } from '@/lib/dates';
+import { ago, localToday } from '@/lib/dates';
 import { type Filters, isFiltering, matches, NO_FILTERS } from '@/lib/filter';
 import type { ProjectDetail, Status, TaskDraft } from '@/lib/types';
 
@@ -36,6 +37,7 @@ export default function ProjectPage() {
     const [mineOnly, setMineOnly] = useState('');
     const [drafting, setDrafting] = useState<TaskDraft | null>(null);
     const [live, setLive] = useState(true);
+    const [showFilters, setShowFilters] = useState(false);
     const busy = useRef(false);
     const latest = useRef(0);
     const version = useRef(-1);
@@ -123,21 +125,31 @@ export default function ProjectPage() {
 
     return (
         <>
-            <div className="page-head project-head" style={{ borderColor: project.color }}>
-                <div>
-                    <p className="eyebrow"><Link href="/projects">Projects</Link> / {project.key}{project.archived && ' · archived'}</p>
-                    <h1><i style={{ background: project.color }} />{project.name}</h1>
-                    {project.description && <p className="muted">{project.description}</p>}
+            <p className="eyebrow"><Link href="/projects">Projects</Link> / {project.key}{project.archived && ' · archived'}</p>
+            <div className="project-head">
+                <div className="project-top">
+                    <div className="project-name">
+                        <i style={{ background: project.color }} aria-hidden="true">{project.key}</i>
+                        <div>
+                            <h1>{project.name}</h1>
+                            {project.description && <p className="muted">{project.description}</p>}
+                        </div>
+                    </div>
+                    <div className="head-side">
+                        <button className="faces" onClick={() => setTab('team')} aria-label="Show the team">
+                            {members.slice(0, 5).map((m) => <Avatar key={m._id} name={m.name} color={m.color} size={34} />)}
+                        </button>
+                        <span className="chip" title="Changes made by others appear here by themselves"><i className={live ? 'dot ok' : 'dot'} />{live ? 'Live' : 'Reconnecting'}</span>
+                        <button className="btn" disabled={!tasks.length} onClick={() => downloadCsv(project.name, tasks)}><Icon name="download" size={15} /> Export CSV</button>
+                    </div>
                 </div>
-                <div className="head-side">
-                    <button className="faces" onClick={() => setTab('team')} aria-label="Show the team">
-                        {members.slice(0, 5).map((m) => <Avatar key={m._id} name={m.name} color={m.color} size={30} />)}
-                    </button>
-                    <span className="chip" title="Changes made by others appear here by themselves"><i className={live ? 'dot ok' : 'dot'} />{live ? 'Live' : 'Reconnecting'}</span>
-                    <button className="btn" disabled={!tasks.length} onClick={() => downloadCsv(project.name, tasks)}>Export CSV</button>
+                <div className="project-counts">
+                    <span><b>{tasks.length - done}</b> open</span>
+                    <span><b>{done}</b> done</span>
+                    <span><b>{tasks.filter((t) => t.status !== 'done' && t.dueDate && t.dueDate < localToday()).length}</b> overdue</span>
+                    <Progress done={done} total={tasks.length} color={project.color} />
                 </div>
             </div>
-            <Progress done={done} total={tasks.length} color={project.color} />
 
             <div role="tablist" aria-label="Project views" className="tabs wide-tabs">
                 {TABS.filter(([key]) => key !== 'settings' || manage).map(([key, label]) => (
@@ -151,6 +163,8 @@ export default function ProjectPage() {
                     {readOnly && <p className="note">You are a viewer here: open any task to read it and comment.</p>}
                     <div className="toolbar">
                         <input type="search" aria-label="Search tasks" placeholder="Search this board" value={filters.query} onChange={(e) => setFilter({ query: e.target.value })} />
+                        <button type="button" className="btn filter-toggle" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)}><Icon name="settings" size={15} /> Filters</button>
+                        <div className={showFilters ? 'filters open' : 'filters'}>
                         <select aria-label="Person" value={mineOnly} onChange={(e) => setMineOnly(e.target.value)}>
                             <option value="">Anyone</option>
                             {members.map((m) => <option key={m._id} value={m._id}>{m.name}</option>)}
@@ -170,6 +184,7 @@ export default function ProjectPage() {
                             <option value="overdue">Overdue</option>
                             <option value="week">Next 7 days</option>
                         </select>
+                        </div>
                         {visible && <button className="btn ghost" onClick={() => { setFilters(NO_FILTERS); setMineOnly(''); }}>Clear ({visible.size} of {tasks.length})</button>}
                     </div>
                     {tab === '3d' ? (

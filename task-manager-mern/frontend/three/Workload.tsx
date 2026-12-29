@@ -8,11 +8,9 @@ import { localToday } from '@/lib/dates';
 import { dueGroup } from '@/lib/filter';
 import { type Project, STATUS_LABEL, STATUSES, type Task } from '@/lib/types';
 import { useTheme } from '@/components/ui';
-import { createStage, easeOut, floorLabel } from './stage';
+import { cardStock, createStage, easeOut, fitDistance, gestures, mat, pins, tabletop } from './stage';
 
 const DONE_COLOR = '#aeb1a8';
-const LANE_X = 2.6;
-const ROW_Z = 2.2;
 const SLAB = 0.26;
 
 /**
@@ -32,40 +30,42 @@ export default function Workload({ projects, tasks, onOpen }: { projects: Projec
 
     useEffect(() => {
         const host = holder.current!;
-        const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+        const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 200);
+        const narrow = host.clientWidth < 600;
         const rows = projects.slice(0, 8);
-        const depth = Math.max(1, rows.length) * ROW_Z;
-        const ink = theme === 'dark' ? '#e9e7e0' : '#16181d';
+        const rowDepth = narrow ? 3.1 : 2.1;
+        const depth = Math.max(1, rows.length) * rowDepth;
+        const laneWidth = narrow ? 1.95 : 2.5;
+        const nameSpace = narrow ? 0 : 3.6;
+        const left = -2 * laneWidth - nameSpace - 0.3;
+        const right = 2 * laneWidth + 0.3;
+        const laneX = (lane: number) => (lane - 1.5) * laneWidth;
         const slabs: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
+        const labels = pins(host);
         let tallest = 1;
-        let angle = 0.16;
-        let landed = 0;
+        let angle = 0.14;
+        const target = new THREE.Vector3();
+        const towards = new THREE.Vector3();
+        const bounds = new THREE.Box3();
 
         const stage = createStage({
             host,
             camera,
-            onResize(width, height) {
-                const aspect = width / height;
-                const half = Math.max(7.7, ((depth * 0.7 + tallest * SLAB + 1) / 2) * aspect);
-                camera.left = -half;
-                camera.right = half;
-                camera.top = half / aspect;
-                camera.bottom = -half / aspect;
-                camera.updateProjectionMatrix();
-            },
             onFrame(time) {
                 if (!stage) return false;
-                landed = 0;
+                let landed = 0;
                 slabs.forEach((s, i) => {
                     const t = stage.reduced ? 1 : easeOut((time - i * 0.018) / 0.7);
                     s.position.y = (s.userData.rest as number) + (1 - t) * 3;
                     s.visible = t > 0;
                     if (t >= 1) landed += 1;
                 });
-                const swing = stage.reduced ? 0 : (1 - easeOut(time / 1.6)) * 0.5;
-                const centre = new THREE.Vector3(-1.5, tallest * SLAB * 0.4, 0.3);
-                camera.position.set(Math.sin(angle + swing) * 16, 17, Math.cos(angle + swing) * 20).add(centre);
-                camera.lookAt(centre);
+                const swing = stage.reduced ? 0 : (1 - easeOut(time / 1.6)) * 0.45;
+                // Looking further down on a phone keeps the rows apart.
+                towards.set(Math.sin(angle + swing) * (narrow ? 0.4 : 0.66), narrow ? 1.1 : 0.78, Math.cos(angle + swing) * (narrow ? 0.55 : 0.66)).normalize();
+                camera.position.copy(target).addScaledVector(towards, fitDistance(camera, towards, bounds, target) * 1.03);
+                camera.lookAt(target);
+                labels.place(camera);
                 return landed < slabs.length || (!stage.reduced && time < 1.6);
             },
         });
@@ -74,55 +74,58 @@ export default function Workload({ projects, tasks, onOpen }: { projects: Projec
             return;
         }
 
-        const geometry = new RoundedBoxGeometry(1.8, SLAB - 0.04, 1.2, 2, 0.05);
-        const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.82, SLAB - 0.02, 1.22));
+        const dark = theme === 'dark';
+        const geometry = new RoundedBoxGeometry(1.6, SLAB - 0.04, 1.1, 2, 0.05);
+        const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.62, SLAB - 0.02, 1.12));
         const today = localToday();
-        const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.14 }));
-        floor.rotation.x = -Math.PI / 2;
-        floor.position.y = -0.03;
-        floor.receiveShadow = true;
-        stage.scene.add(floor);
 
         rows.forEach((project, row) => {
-            const z = row * ROW_Z - depth / 2 + ROW_Z / 2;
-            const name = floorLabel(project.name, 4.2, ink);
-            name.position.set(-6.4, 0.01, z);
-            const mark = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 1.2), new THREE.MeshLambertMaterial({ color: project.color }));
-            mark.position.set(-4.1, 0.04, z);
-            stage.scene.add(name, mark);
+            const z = row * rowDepth - depth / 2 + rowDepth / 2 + (narrow ? 0.25 : 0);
+            const tag = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.16, 1.2, 2, 0.04), cardStock(project.color));
+            tag.position.set(laneX(0) - 1.15, 0.08, z);
+            tag.castShadow = true;
+            stage.scene.add(tag);
+            labels.add(
+                project.name,
+                narrow ? new THREE.Vector3(laneX(0) - 1, 0.1, z - 1.2) : new THREE.Vector3(left + 0.2, 0.1, z),
+                'row-pin',
+                'left',
+            );
             STATUSES.forEach((status, lane) => {
-                const x = (lane - 1.3) * LANE_X;
+                const x = laneX(lane);
                 const stack = tasks.filter((t) => t.project === project._id && t.status === status);
                 tallest = Math.max(tallest, Math.min(16, stack.length));
-                const plate = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.04, 1.5), new THREE.MeshLambertMaterial({ color: theme === 'dark' ? '#3a3d44' : '#dcdad2' }));
-                plate.position.set(x, 0, z);
-                plate.receiveShadow = true;
-                stage.scene.add(plate);
+                const pad = mat(1.85, 1.34, dark ? '#2f332f' : '#e8e0cf');
+                pad.position.x = x;
+                pad.position.z = z;
+                stage.scene.add(pad);
                 stack.slice(0, 16).forEach((task, level) => {
-                    const slab = new THREE.Mesh(
-                        geometry,
-                        new THREE.MeshStandardMaterial({ color: status === 'done' ? DONE_COLOR : PRIORITY_COLOR[task.priority], roughness: 0.55 }),
-                    );
-                    slab.position.set(x, 0.02 + level * SLAB + SLAB / 2, z);
+                    const slab = new THREE.Mesh(geometry, cardStock(status === 'done' ? DONE_COLOR : PRIORITY_COLOR[task.priority]));
+                    slab.position.set(x, 0.07 + level * SLAB + SLAB / 2, z);
                     slab.castShadow = true;
+                    slab.receiveShadow = true;
                     slab.userData = { task, rest: slab.position.y };
                     // Overdue work gets an outline so it is not marked by colour alone.
                     if (status !== 'done' && dueGroup(task.dueDate, today) === 'Overdue') {
-                        slab.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: ink })));
+                        slab.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: dark ? '#f4f0e6' : '#1c211e' })));
                     }
                     slabs.push(slab);
                     stage.scene.add(slab);
                 });
             });
         });
+        const front = depth / 2 + (narrow ? 0.75 : 0.55);
         STATUSES.forEach((status, lane) => {
-            const name = floorLabel(STATUS_LABEL[status], 2.6, theme === 'dark' ? '#a8aaa4' : '#565a62');
-            name.position.set((lane - 1.3) * LANE_X, 0.01, depth / 2 + 0.45);
-            stage.scene.add(name);
+            labels.add(narrow && status === 'in-progress' ? 'Doing' : narrow && status === 'review' ? 'Review' : STATUS_LABEL[status], new THREE.Vector3(laneX(lane), 0.1, front), 'lane-pin');
         });
+        const table = tabletop(right - left, depth + 1.5, dark);
+        table.position.x = (left + right) / 2;
+        table.position.z = 0.25;
+        stage.scene.add(table);
+        bounds.set(new THREE.Vector3(left, -0.5, 0.25 - depth / 2 - 0.75), new THREE.Vector3(right, tallest * SLAB, 0.25 + depth / 2 + 0.75));
+        bounds.getCenter(target);
 
         let lifted: (typeof slabs)[number] | null = null;
-        let drag: { x: number; moved: boolean } | null = null;
         const at = (e: PointerEvent) => stage.pick(e, camera, slabs) as typeof lifted;
         const hover = (slab: typeof lifted) => {
             if (slab === lifted) return;
@@ -133,37 +136,28 @@ export default function Workload({ projects, tasks, onOpen }: { projects: Projec
             setHovered(slab ? (slab.userData.task as Task) : null);
             stage.request();
         };
-        const down = (e: PointerEvent) => (drag = { x: e.clientX, moved: false });
-        const move = (e: PointerEvent) => {
-            if (drag && Math.abs(e.clientX - drag.x) > 4) drag.moved = true;
-            if (drag?.moved) {
-                angle = Math.max(-0.9, Math.min(0.9, angle - (e.clientX - drag.x) * 0.006));
-                drag.x = e.clientX;
+        gestures(stage.canvas, {
+            tap: (e) => {
+                const slab = at(e);
+                if (slab) open.current(slab.userData.task as Task);
+            },
+            drag: (pixels) => {
+                angle = Math.max(-0.7, Math.min(0.7, angle - pixels * 0.005));
                 stage.request();
-            } else hover(at(e));
+            },
+            hover: (e) => hover(e ? at(e) : null),
+        });
+        return () => {
+            labels.remove();
+            stage.dispose();
         };
-        const up = (e: PointerEvent) => {
-            const slab = drag && !drag.moved ? at(e) : null;
-            drag = null;
-            if (slab) open.current(slab.userData.task as Task);
-        };
-        const leave = () => {
-            drag = null;
-            hover(null);
-        };
-        stage.canvas.addEventListener('pointerdown', down);
-        stage.canvas.addEventListener('pointermove', move);
-        stage.canvas.addEventListener('pointerup', up);
-        stage.canvas.addEventListener('pointerleave', leave);
-        stage.canvas.addEventListener('pointercancel', leave);
-        return () => stage.dispose();
     }, [projects, tasks, theme]);
 
     if (failed) return <p className="muted pad">This browser cannot draw 3D graphics. The project list below has the same numbers.</p>;
 
     return (
         <figure className="scene">
-            <div ref={holder} className="scene-canvas" />
+            <div ref={holder} className="scene-canvas deep" />
             <figcaption>
                 <span aria-live="polite">
                     {hovered

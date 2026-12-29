@@ -28,6 +28,7 @@ export function TaskCard({ task, code, person, onOpen, className = '', ...props 
             </div>
             <h3>{task.title}</h3>
             {task.description && <p>{task.description}</p>}
+            {task.subtasks.length > 0 && <div className="task-steps" aria-hidden="true"><i style={{ width: `${(steps / task.subtasks.length) * 100}%` }} /></div>}
             <div className="chips">
                 <DueChip task={task} />
                 {task.subtasks.length > 0 && <span className="chip">{steps}/{task.subtasks.length} steps</span>}

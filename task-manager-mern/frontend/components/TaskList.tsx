@@ -60,7 +60,7 @@ export function Agenda({ tasks, projects, empty = 'Nothing left to do here.' }: 
                 const items = open.filter((t) => dueGroup(t.dueDate) === group);
                 if (!items.length) return null;
                 return (
-                    <section key={group} aria-label={group}>
+                    <section key={group} aria-label={group} className="group">
                         <h2 className={`group-head ${group === 'Overdue' ? 'late' : ''}`}>{group} <span>{items.length}</span></h2>
                         <ul className="rows">
                             {items.map((task) => <TaskRow key={task._id} task={task} project={projects.find((p) => p._id === task.project)} />)}

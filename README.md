@@ -11,6 +11,7 @@ Team task boards built with Next.js, TypeScript and Postgres: projects with thei
 - **Tasks** with priority, due date, assignee, tags, a checklist of steps, comments and a history.
 - **Board** with four stages (mouse, touch and keyboard: focus a card, press Space, use the arrows, press Space again). Open boards pick up other people's changes within a few seconds.
 - **Plain-English entry:** "Email the venue next Friday, high priority #events" becomes a task with a date, priority and tag, previewed before it is saved.
+- **One design throughout**: paper, pine and wood, a bottom bar on phones, light and dark themes. The 3D views are lit like a real tabletop and draw only while something moves.
 - **My tasks, Calendar, Insights, Notifications**, a command palette (Ctrl+K), light and dark themes, CSV and JSON export.
 - **Five 3D views** (three.js, loaded only when shown): the live board on the home page; a workload stack on the dashboard; a **3D view** tab on each project, with every column as a stack of cards coloured by priority or deadline that fly across when a task moves; who is due what over the coming weeks on Insights; and a six-week landscape of deadlines on the calendar. Each has a list or table for browsers without WebGL, and motion is switched off for people who ask for less of it.
 

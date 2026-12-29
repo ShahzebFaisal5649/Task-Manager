@@ -8,7 +8,7 @@ import { column } from '@/lib/board';
 import { PRIORITY_COLOR } from '@/lib/colors';
 import { formatDue, localToday } from '@/lib/dates';
 import { STATUS_LABEL, STATUSES, type Task } from '@/lib/types';
-import { createStage, drawn, easeOut, fit, pins, uiFont } from './stage';
+import { cardStock, createStage, drawn, easeOut, fit, fitDistance, gestures, mat, pins, scatter, tabletop, uiFont } from './stage';
 
 const LANE = 2.85;
 const WIDE = 2.6;
@@ -54,6 +54,14 @@ export default function ProjectStacks({ tasks, code, onOpen }: { tasks: Task[]; 
     const [hover, setHover] = useState<Task | null>(null);
     const [picked, setPicked] = useState<string | null>(null);
     const [failed, setFailed] = useState(false);
+    /** On a phone one column is shown at a time, so its titles can be read. */
+    const [lane, setLane] = useState(0);
+    const focus = useRef(lane);
+    const redraw = useRef<() => void>(undefined);
+    useEffect(() => {
+        focus.current = lane;
+        redraw.current?.();
+    }, [lane]);
     // The scene is only rebuilt when something it draws has changed.
     const drawnKey = tasks.map((t) => [t._id, t.status, t.order, t.priority, t.dueDate, t.title].join(':')).join('|');
 
@@ -64,31 +72,27 @@ export default function ProjectStacks({ tasks, code, onOpen }: { tasks: Task[]; 
 
     useEffect(() => {
         const host = holder.current!;
-        const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+        const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 200);
         const today = localToday();
         const list = latest.current;
         const stacks = STATUSES.map((status) => column(list, status));
         const tallest = Math.max(3, ...stacks.map((s) => Math.min(MOST, s.length)));
         const narrow = host.clientWidth < 600;
-        // On a phone each card is a chunky block carrying its short code, big enough to tap.
-        const high = narrow ? 1.05 : 0.56;
-        const step = high + 0.08;
+        const high = 0.56;
+        const step = high + 0.05;
         const height = tallest * step;
+        const laneX = (i: number) => (i - 1.5) * LANE;
         const cards: Card[] = [];
         const labels = pins(host);
-        let distance = 20;
-        let turn = 0.12;
+        const target = new THREE.Vector3(narrow ? laneX(focus.current) : 0, height / 2, 0);
+        const towards = new THREE.Vector3();
+        const bounds = new THREE.Box3();
+        let turn = narrow ? 0.05 : 0.1;
 
         const stage = createStage({
             host,
             camera,
-            onResize(width, tall) {
-                camera.aspect = width / tall;
-                const slope = Math.tan(THREE.MathUtils.degToRad(15));
-                distance = Math.max(5.85 / slope / camera.aspect, (height / 2 + 1.5) / slope) + 1;
-                camera.updateProjectionMatrix();
-            },
-            onFrame(time) {
+            onFrame(time, delta) {
                 if (!stage) return false;
                 let moving = false;
                 for (const card of cards) {
@@ -102,11 +106,17 @@ export default function ProjectStacks({ tasks, code, onOpen }: { tasks: Task[]; 
                     card.mesh.rotation.x = card.flip ? e * Math.PI * 2 : 0;
                     places.current.get(card.task._id)?.at.copy(card.mesh.position);
                 }
-                const swing = stage.reduced ? 0 : (1 - easeOut(time / 1.4)) * 0.45;
-                const yaw = turn + swing;
-                const middle = height / 2;
-                camera.position.set(Math.sin(yaw) * distance, middle + distance * 0.24, Math.cos(yaw) * distance);
-                camera.lookAt(0, middle - 0.1, 0);
+                const aim = narrow ? laneX(focus.current) : 0;
+                const gap = aim - target.x;
+                target.x = stage.reduced || Math.abs(gap) < 0.01 ? aim : target.x + gap * Math.min(1, delta * 9);
+                if (Math.abs(aim - target.x) > 0.001) moving = true;
+                const half = narrow ? WIDE / 2 + 0.22 : 2 * LANE + 0.3;
+                bounds.min.set(target.x - half, -0.5, -0.7);
+                bounds.max.set(target.x + half, height + 0.25, 1.35);
+                const swing = stage.reduced ? 0 : (1 - easeOut(time / 1.4)) * 0.4;
+                towards.set(Math.sin(turn + swing), narrow ? 0.2 : 0.3, Math.cos(turn + swing)).normalize();
+                camera.position.copy(target).addScaledVector(towards, fitDistance(camera, towards, bounds, target));
+                camera.lookAt(target);
                 labels.place(camera);
                 return moving || (!stage.reduced && time < 1.4);
             },
@@ -115,65 +125,60 @@ export default function ProjectStacks({ tasks, code, onOpen }: { tasks: Task[]; 
             queueMicrotask(() => setFailed(true));
             return;
         }
+        redraw.current = stage.request;
 
-        const body = new RoundedBoxGeometry(WIDE, high, 1.1, 3, 0.07);
-        const face = new THREE.PlaneGeometry(WIDE - 0.3, high - 0.08);
+        const dark = theme === 'dark';
+        const body = new RoundedBoxGeometry(WIDE, high, 1.1, 3, 0.06);
+        const face = new THREE.PlaneGeometry(WIDE - 0.26, high - 0.08);
         const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(WIDE + 0.04, high + 0.04, 1.14));
-        const paper = theme === 'dark' ? '#22252c' : '#ffffff';
-        const ink = theme === 'dark' ? '#ecebe5' : '#16181d';
-        const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.14 }));
-        floor.rotation.x = -Math.PI / 2;
-        floor.position.y = -0.06;
-        floor.receiveShadow = true;
-        stage.scene.add(floor);
+        const paper = dark ? '#2a2f2b' : '#fbf8f0';
+        const ink = dark ? '#f1eee6' : '#1c211e';
+        const table = tabletop(4 * LANE + 0.5, 2.5, dark);
+        table.position.z = 0.25;
+        stage.scene.add(table);
 
         const known = places.current;
         const next: typeof known = new Map();
-        stacks.forEach((stack, lane) => {
-            const x = (lane - 1.5) * LANE;
+        const random = scatter(3);
+        stacks.forEach((stack, index) => {
+            const x = laneX(index);
             const shown = stack.slice(0, MOST);
-            const plate = new THREE.Mesh(new THREE.BoxGeometry(WIDE + 0.15, 0.08, 1.4), new THREE.MeshLambertMaterial({ color: theme === 'dark' ? '#3a3d44' : '#dcdad2' }));
-            plate.position.set(x, -0.02, 0);
-            plate.receiveShadow = true;
-            stage.scene.add(plate);
-            labels.add(`${STATUS_LABEL[STATUSES[lane]]} ${stack.length}`, new THREE.Vector3(x, -0.55, 0.75), 'lane-pin');
-            if (stack.length > MOST) labels.add(`+${stack.length - MOST} more`, new THREE.Vector3(x, shown.length * step + 0.35, 0.5));
+            const pad = mat(WIDE + 0.14, 1.4, dark ? '#2f332f' : '#e8e0cf');
+            pad.position.x = x;
+            stage.scene.add(pad);
+            // On a phone the buttons above already name the columns.
+            if (!narrow) labels.add(`${STATUS_LABEL[STATUSES[index]]} ${stack.length}`, new THREE.Vector3(x, -0.25, 1.5), 'lane-pin');
+            if (stack.length > MOST) labels.add(`+${stack.length - MOST} more`, new THREE.Vector3(x, shown.length * step + 0.4, 0.5), 'count-pin');
 
-            shown.forEach((task, index) => {
-                const level = shown.length - 1 - index;
-                const color = colorOf(task, mode, today);
-                const mesh = new THREE.Mesh(body, new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
-                const size = narrow ? 256 : 512;
-                const map = drawn(size, 108, (c) => {
+            shown.forEach((task, position) => {
+                const level = shown.length - 1 - position;
+                const mesh = new THREE.Mesh(body, cardStock(colorOf(task, mode, today)));
+                const map = drawn(640, 132, (c) => {
                     c.fillStyle = paper;
-                    c.fillRect(0, 0, size, 108);
+                    c.fillRect(0, 0, 640, 132);
                     c.fillStyle = ink;
                     c.textBaseline = 'middle';
-                    if (narrow) {
-                        c.font = uiFont(64, 700);
-                        c.textAlign = 'center';
-                        c.fillText(fit(c, `${code}-${task.number}`, 240), 128, 58);
-                    } else {
-                        c.font = uiFont(42);
-                        c.fillText(fit(c, task.title, 476), 20, 57);
-                    }
+                    c.font = uiFont(52);
+                    c.fillText(fit(c, task.title, 600), 22, 70);
                 });
-                const front = new THREE.Mesh(face, new THREE.MeshBasicMaterial({ map }));
-                front.position.set(0.1, 0, 0.556);
+                const front = new THREE.Mesh(face, new THREE.MeshStandardMaterial({ map, roughness: 0.85 }));
+                front.position.set(0.09, 0, 0.556);
+                front.receiveShadow = true;
                 mesh.add(front);
                 // Overdue work gets an outline so it is not marked by colour alone.
                 if (task.status !== 'done' && task.dueDate && task.dueDate < today) {
                     mesh.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: ink })));
                 }
                 mesh.castShadow = true;
-                mesh.userData.task = task;
+                mesh.receiveShadow = true;
+                mesh.rotation.y = (random() - 0.5) * 0.03;
 
-                const to = new THREE.Vector3(x, 0.06 + high / 2 + level * step, 0);
+                const to = new THREE.Vector3(x + (random() - 0.5) * 0.05, 0.08 + high / 2 + level * step, 0);
                 const before = known.get(task._id);
                 const from = before ? before.at.clone() : to.clone().setY(to.y + 3);
                 const done = task.status === 'done';
                 mesh.position.copy(from);
-                cards.push({ mesh, task, from, to, delay: before || known.size ? 0 : lane * 0.08 + level * 0.04, flip: Boolean(before && done && !before.done) });
+                cards.push({ mesh, task, from, to, delay: before || known.size ? 0 : index * 0.08 + level * 0.04, flip: Boolean(before && done && !before.done) });
                 next.set(task._id, { at: from.clone(), done });
                 stage.scene.add(mesh);
             });
@@ -182,7 +187,6 @@ export default function ProjectStacks({ tasks, code, onOpen }: { tasks: Task[]; 
 
         const meshes = cards.map((c) => c.mesh);
         let lifted: Card | null = null;
-        let drag: { x: number; moved: boolean } | null = null;
         const at = (e: PointerEvent) => {
             const hit = stage.pick(e, camera, meshes);
             return cards.find((c) => c.mesh === hit) ?? null;
@@ -198,36 +202,29 @@ export default function ProjectStacks({ tasks, code, onOpen }: { tasks: Task[]; 
             setHover(card ? card.task : null);
             stage.request();
         };
-        const down = (e: PointerEvent) => (drag = { x: e.clientX, moved: false });
-        const move = (e: PointerEvent) => {
-            if (drag && Math.abs(e.clientX - drag.x) > 6) drag.moved = true;
-            if (drag?.moved) {
-                turn = Math.max(-0.6, Math.min(0.6, turn - (e.clientX - drag.x) * 0.005));
-                drag.x = e.clientX;
+        gestures(stage.canvas, {
+            tap: (e) => {
+                const card = at(e);
+                if (!card) return;
+                // A finger cannot point before it presses: show which card it is first.
+                if (e.pointerType === 'mouse') open.current(card.task);
+                else {
+                    lift(card);
+                    setPicked(card.task._id);
+                }
+            },
+            drag: (pixels) => {
+                if (narrow) return;
+                turn = Math.max(-0.5, Math.min(0.5, turn - pixels * 0.004));
                 stage.request();
-            } else if (e.pointerType === 'mouse') lift(at(e));
-        };
-        const up = (e: PointerEvent) => {
-            const card = drag && !drag.moved ? at(e) : null;
-            drag = null;
-            if (!card) return;
-            // A finger cannot point before it presses, and small cards are easy to miss: ask first.
-            if (e.pointerType === 'mouse') open.current(card.task);
-            else {
-                lift(card);
-                setPicked(card.task._id);
-            }
-        };
-        const leave = (e: PointerEvent) => {
-            drag = null;
-            if (e.pointerType === 'mouse') lift(null);
-        };
-        stage.canvas.addEventListener('pointerdown', down);
-        stage.canvas.addEventListener('pointermove', move);
-        stage.canvas.addEventListener('pointerup', up);
-        stage.canvas.addEventListener('pointerleave', leave);
-        stage.canvas.addEventListener('pointercancel', leave);
+            },
+            release: (pixels) => {
+                if (narrow && Math.abs(pixels) > 40) setLane((n) => Math.max(0, Math.min(STATUSES.length - 1, n - Math.sign(pixels))));
+            },
+            hover: (e) => lift(e ? at(e) : null),
+        });
         return () => {
+            redraw.current = undefined;
             labels.remove();
             stage.dispose();
         };
@@ -252,6 +249,11 @@ export default function ProjectStacks({ tasks, code, onOpen }: { tasks: Task[]; 
                 <p className="muted pad">This browser cannot draw 3D graphics. Every task is listed below.</p>
             ) : (
                 <figure className="scene">
+                    <div role="group" aria-label="Column shown" className="segmented lane-picker">
+                        {STATUSES.map((status, i) => (
+                            <button key={status} aria-pressed={lane === i} onClick={() => setLane(i)}>{STATUS_LABEL[status]} <b>{column(tasks, status).length}</b></button>
+                        ))}
+                    </div>
                     <div ref={holder} className="scene-canvas tall" />
                     <figcaption>
                         {chosen ? (
@@ -260,7 +262,7 @@ export default function ProjectStacks({ tasks, code, onOpen }: { tasks: Task[]; 
                                 <button className="btn primary" onClick={() => onOpen(chosen)}>Open task</button>
                             </span>
                         ) : (
-                            <span aria-live="polite">{hover ? describe(hover, code) : 'Pick a card to open the task. Drag sideways to turn.'}</span>
+                            <span aria-live="polite">{hover ? describe(hover, code) : 'Pick a card to open the task. Drag sideways to look around.'}</span>
                         )}
                         <span className="legend">
                             {legend.map(([name, color]) => <span key={name}><i style={{ background: color }} />{name}</span>)}

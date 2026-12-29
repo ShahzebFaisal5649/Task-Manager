@@ -23,7 +23,7 @@ export default function MyTasks() {
         <>
             <div className="page-head"><div><p className="eyebrow">Across every project</p><h1>My tasks</h1></div></div>
             <div className="toolbar">
-                <div role="group" aria-label="Show" className="tabs">
+                <div role="group" aria-label="Show" className="segmented">
                     {([['mine', 'Assigned to me'], ['all', 'Everything open'], ['done', 'Finished']] as const).map(([key, label]) => (
                         <button key={key} aria-pressed={scope === key} onClick={() => setScope(key)}>{label}</button>
                     ))}

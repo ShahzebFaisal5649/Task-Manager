@@ -41,9 +41,10 @@ export default function Settings() {
     return (
         <>
             <div className="page-head"><div><p className="eyebrow">Your account</p><h1>Settings</h1></div></div>
-            <div className="cols">
-                <section className="panel">
-                    <h2 className="panel-title">Profile <Avatar name={user!.name} color={color} size={36} /></h2>
+            <div className="settings">
+                <section className="panel setting">
+                    <header><h2><Avatar name={user!.name} color={color} size={36} /> Profile</h2><p>How your name and picture appear to the people you work with.</p></header>
+                    <div>
                     <form className="form" onSubmit={submit(async (f) => {
                         setUser(await api.updateMe({ name: String(f.get('name')), title: String(f.get('title')), color }));
                         await reload();
@@ -60,9 +61,11 @@ export default function Settings() {
                         </fieldset>
                         <button className="btn primary">Save profile</button>
                     </form>
+                    </div>
                 </section>
-                <section className="panel">
-                    <h2 className="panel-title">Password</h2>
+                <section className="panel setting">
+                    <header><h2>Password</h2><p>TaskFlow sends no email, so a forgotten password cannot be reset. Keep it in a password manager.</p></header>
+                    <div>
                     <form className="form" onSubmit={submit(async (f) => {
                         await api.changePassword({ current: String(f.get('current')), next: String(f.get('next')) });
                         toast('Password changed. Other devices were signed out.');
@@ -71,11 +74,12 @@ export default function Settings() {
                         <label>New password<input name="next" type="password" required minLength={8} maxLength={128} autoComplete="new-password" /></label>
                         <button className="btn primary">Change password</button>
                     </form>
-                    <p className="muted small">TaskFlow sends no email, so a forgotten password cannot be reset. Keep it in a password manager.</p>
+                    </div>
                 </section>
-                <section className="panel">
-                    <h2 className="panel-title">Appearance and devices</h2>
-                    <div role="group" aria-label="Theme" className="tabs">
+                <section className="panel setting">
+                    <header><h2>Appearance and devices</h2><p>Theme, other sessions and a copy of your data.</p></header>
+                    <div>
+                    <div role="group" aria-label="Theme" className="segmented">
                         <button aria-pressed={theme === 'light'} onClick={() => setTheme('light')}>Light</button>
                         <button aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}>Dark</button>
                     </div>
@@ -86,10 +90,11 @@ export default function Settings() {
                     <h3>Your data</h3>
                     <p className="muted small">A JSON copy of your profile, the projects you belong to, their tasks and your comments.</p>
                     <button className="btn" onClick={download}>Download my data</button>
+                    </div>
                 </section>
-                <section className="panel">
-                    <h2 className="panel-title">Delete account</h2>
-                    <p className="muted small">Projects only you belong to are deleted. Shared projects pass to the most senior person left. This cannot be undone.</p>
+                <section className="panel setting risk">
+                    <header><h2>Delete account</h2><p>Projects only you belong to are deleted. Shared projects pass to the most senior person left. This cannot be undone.</p></header>
+                    <div>
                     <form className="form" onSubmit={submit(async (f) => {
                         if (!confirm('Delete your account for good?')) return;
                         await api.deleteAccount(String(f.get('password')));
@@ -98,6 +103,7 @@ export default function Settings() {
                         <label>Your password<input name="password" type="password" required autoComplete="current-password" /></label>
                         <button className="btn danger">Delete my account</button>
                     </form>
+                    </div>
                 </section>
             </div>
         </>

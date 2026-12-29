@@ -145,7 +145,7 @@ export function TaskDrawer({ id, onClose }: { id: string; onClose: () => void })
                             </div>
                         </fieldset>
                         {!readOnly && (
-                            <div className="split">
+                            <div className="split save-bar">
                                 <button type="button" className="btn danger" onClick={remove} disabled={busy}>Delete</button>
                                 <button className="btn primary" disabled={busy}>Save task</button>
                             </div>

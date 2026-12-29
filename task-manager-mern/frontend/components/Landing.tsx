@@ -69,6 +69,40 @@ function Sentence() {
     );
 }
 
+const SCREENS = [
+    ['board', 'Board', 'Four stages, drag and drop with mouse, touch or keyboard, and changes from teammates arrive on their own.'],
+    ['stacks', '3D view', 'Each column as a stack of cards on a table. Cards fly across when a task moves, and a click opens it.'],
+    ['insights', 'Insights', 'Who is due what over the coming weeks, what was added against what was finished, and how often you hit the date.'],
+    ['calendar', 'Calendar', 'A month grid and a landscape of the next six weeks, so a crowded Thursday stands out early.'],
+] as const;
+
+const FEATURES = [
+    ['tasks', 'My tasks', 'Everything assigned to you across projects, sorted into overdue, today and later.'],
+    ['users', 'Roles that mean something', 'Owner, admin, member and viewer are enforced on the server for every request.'],
+    ['comment', 'The story stays with the task', 'Comments, checklists, assignments and a history of who changed what.'],
+    ['bell', 'Told when it matters', 'A notice when someone assigns you work, comments on it or finishes something you added.'],
+    ['search', 'Find anything', 'Press Ctrl K to jump to a task, a project or a page without touching the mouse.'],
+    ['download', 'Your data leaves with you', 'Export a board as CSV, or everything about your account as JSON.'],
+] as const;
+
+/** Screens captured from the app itself. */
+function Screens() {
+    const [shown, setShown] = useState(0);
+    const [file, name, text] = SCREENS[shown];
+    return (
+        <>
+            <div role="group" aria-label="Choose a view" className="segmented">
+                {SCREENS.map(([key, label], i) => <button key={key} aria-pressed={shown === i} onClick={() => setShown(i)}>{label}</button>)}
+            </div>
+            <div className="showcase">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img key={file} src={`/screens/${file}.jpg`} alt={`The ${name} screen of TaskFlow with example tasks`} width={1280} height={800} loading="lazy" />
+            </div>
+            <p className="caption">{text}</p>
+        </>
+    );
+}
+
 const ABILITIES = [
     ['See every project', [1, 1, 1, 1]],
     ['Comment on tasks', [1, 1, 1, 1]],
@@ -110,6 +144,9 @@ export function Landing() {
                             <Link href={user ? '/dashboard' : '/register'} className="btn primary big">{user ? 'Open workspace' : 'Start a board'} <Icon name="arrow" size={16} /></Link>
                             <a href="#writing" className="btn big">Try the quick entry</a>
                         </div>
+                        <ul className="facts">
+                            {['Mouse, touch and keyboard', 'Light and dark', 'CSV and JSON export'].map((fact) => <li key={fact}><Icon name="check" size={15} />{fact}</li>)}
+                        </ul>
                     </div>
                     <div className="hero-stage">
                         <HeroBoard />
@@ -129,27 +166,33 @@ export function Landing() {
 
                 <section id="views" className="band views">
                     <Reveal>
-                        <h2>The same work, four ways to look at it</h2>
+                        <h2>The same work, seen the way you need it</h2>
+                    </Reveal>
+                    <Reveal delay={80}>
+                        <Screens />
+                    </Reveal>
+                </section>
+
+                <section className="band features" aria-labelledby="features-title">
+                    <Reveal>
+                        <h2 id="features-title">Everything a small team needs on one table</h2>
                     </Reveal>
                     <ol>
-                        {[
-                            ['board', 'Board', 'Four stages, drag and drop with mouse, touch or keyboard, and changes from teammates arrive on their own.'],
-                            ['calendar', 'Calendar', 'A month grid and a landscape of the next six weeks, so a crowded Thursday stands out early.'],
-                            ['check', 'My tasks', 'Everything assigned to you across projects, sorted into overdue, today and later.'],
-                            ['chart', 'Insights', 'What was added against what was finished, how often you hit the date, and who is carrying the most.'],
-                        ].map(([icon, name, text], i) => (
+                        {FEATURES.map(([icon, name, text], i) => (
                             <li key={name}>
-                                <Reveal delay={i * 70}>
-                                    <span><Icon name={icon} size={22} /></span>
-                                    <h3>{name}</h3>
-                                    <p>{text}</p>
+                                <Reveal delay={(i % 3) * 80}>
+                                    <div className="feature">
+                                        <span><Icon name={icon} size={22} /></span>
+                                        <h3>{name}</h3>
+                                        <p>{text}</p>
+                                    </div>
                                 </Reveal>
                             </li>
                         ))}
                     </ol>
                 </section>
 
-                <section id="teams" className="band">
+                <section id="teams" className="band tint">
                     <Reveal>
                         <div className="band-words">
                             <h2>Invite people without handing them the keys</h2>

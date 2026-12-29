@@ -1,10 +1,26 @@
 'use client';
 
 import Link from 'next/link';
-import { type CSSProperties, type FormEvent, type PointerEvent, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { type FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
 import { useAuth } from '@/context/Auth';
 import { api } from '@/lib/api';
 import { LogoMark } from './ui';
+
+const HeroBoard = dynamic(() => import('@/three/HeroBoard'), { ssr: false });
+const WIDE = '(min-width: 1001px)';
+
+/** The 3D board is only worth downloading where its panel is shown. */
+const useWide = () =>
+    useSyncExternalStore(
+        (changed) => {
+            const query = window.matchMedia(WIDE);
+            query.addEventListener('change', changed);
+            return () => query.removeEventListener('change', changed);
+        },
+        () => window.matchMedia(WIDE).matches,
+        () => false,
+    );
 
 /** Only paths inside the app, so a crafted link cannot send someone elsewhere after sign-in. */
 const nextPath = () => {
@@ -14,6 +30,7 @@ const nextPath = () => {
 
 export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     const { user } = useAuth();
+    const wide = useWide();
     const creating = mode === 'register';
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
@@ -27,16 +44,6 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     useEffect(() => {
         if (user) window.location.replace(nextPath());
     }, [user]);
-
-    // The stack of cards leans towards the pointer.
-    const lean = (e: PointerEvent<HTMLElement>) => {
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        const box = e.currentTarget.getBoundingClientRect();
-        const x = (e.clientX - box.left) / box.width - 0.5;
-        const y = (e.clientY - box.top) / box.height - 0.5;
-        e.currentTarget.style.setProperty('--ry', `${-16 + x * 22}deg`);
-        e.currentTarget.style.setProperty('--rx', `${14 - y * 16}deg`);
-    };
 
     const submit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -56,17 +63,9 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
 
     return (
         <main className="auth">
-            <section className="auth-art" aria-hidden="true" onPointerMove={lean}>
+            <section className="auth-art" aria-hidden="true">
                 <Link href="/" className="brand" tabIndex={-1}><LogoMark /> TaskFlow</Link>
-                <div className="auth-stack">
-                    {[['Book the venue', 'high', 'Done'], ['Send the invitations', 'high', 'In progress'], ['Confirm the caterer', 'medium', 'In review'], ['Print the name badges', 'low', 'To do']].map(([title, priority, stage], i) => (
-                        <div key={title} style={{ animationDelay: `${i * 120}ms`, marginLeft: i * 26, '--z': `${i * 26}px` } as CSSProperties}>
-                            <span className={`priority ${priority}`}>{priority}</span>
-                            <strong>{title}</strong>
-                            <small>{stage}</small>
-                        </div>
-                    ))}
-                </div>
+                {wide && <HeroBoard dark />}
                 <h2>Everyone on the same board, each with the right amount of access.</h2>
             </section>
             <section className="auth-form">

@@ -3,8 +3,10 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { ProjectCard } from '@/components/ProjectCard';
 import { TaskRow } from '@/components/TaskList';
-import { Avatar, CountUp, Empty, oops, Progress, Reveal, Spinner } from '@/components/ui';
+import { Icon } from '@/components/Icon';
+import { Avatar, CountUp, Empty, oops, Reveal, Ring, Spinner } from '@/components/ui';
 import { useAuth } from '@/context/Auth';
 import { liveTasks, useWorkspace } from '@/context/Workspace';
 import { api } from '@/lib/api';
@@ -56,28 +58,38 @@ export default function Home() {
     const weekAgo = addDays(today, -6);
     const finished = tasks.filter((t) => t.completedAt && localToday(new Date(t.completedAt)) >= weekAgo).length;
     const soon = open.filter((t) => t.dueDate).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!)).slice(0, 7);
+    const done = tasks.length - open.length;
+    const mineOpen = open.filter((t) => t.assignee === user!._id).length;
 
     return (
         <>
-            <div className="page-head">
+            <div className="welcome">
                 <div>
                     <p className="eyebrow">{date}</p>
                     <h1>Hello, {first}</h1>
+                    <p>
+                        {mineOpen ? `${mineOpen} open ${mineOpen === 1 ? 'task is' : 'tasks are'} assigned to you` : 'Nothing is assigned to you right now'}
+                        {overdue ? ` and ${overdue} across your projects ${overdue === 1 ? 'is' : 'are'} overdue.` : '. Nothing is overdue.'}
+                    </p>
                 </div>
-                <button className="btn" onClick={newProject}>New project</button>
+                <span className="welcome-cards" aria-hidden="true"><i /><i /><i /></span>
+                <div className="welcome-side">
+                    <Ring done={done} total={tasks.length} size={96} />
+                    <button className="btn" onClick={newProject}><Icon name="plus" size={16} /> New project</button>
+                </div>
             </div>
 
             <dl className="stats">
-                <div><dt>Open tasks</dt><dd><CountUp value={open.length} /></dd></div>
-                <div className={overdue ? 'late' : ''}><dt>Overdue</dt><dd><CountUp value={overdue} /></dd></div>
-                <div><dt>Due in 7 days</dt><dd><CountUp value={week} /></dd></div>
-                <div><dt>Finished this week</dt><dd><CountUp value={finished} /></dd></div>
+                <Link href="/tasks"><dt>Open tasks<span><Icon name="tasks" /></span></dt><dd><CountUp value={open.length} /></dd></Link>
+                <Link href="/tasks" className={overdue ? 'late' : ''}><dt>Overdue<span><Icon name="bell" /></span></dt><dd><CountUp value={overdue} /></dd></Link>
+                <Link href="/calendar"><dt>Due in 7 days<span><Icon name="calendar" /></span></dt><dd><CountUp value={week} /></dd></Link>
+                <Link href="/insights"><dt>Finished this week<span><Icon name="check" /></span></dt><dd><CountUp value={finished} /></dd></Link>
             </dl>
 
             {tasks.length > 0 && (
                 <Reveal>
                     <section className="panel flush" aria-label="Workload">
-                        <h2 className="panel-title">Where the work is</h2>
+                        <h2 className="panel-title">Where the work is <Link href="/insights">Who is doing it</Link></h2>
                         <Workload projects={projects} tasks={tasks} onOpen={(t) => openTask(t._id)} />
                     </section>
                 </Reveal>
@@ -100,7 +112,7 @@ export default function Home() {
                         <ul className="feed">
                             {data.activity.slice(0, 9).map((a) => (
                                 <li key={a._id}>
-                                    <Avatar name={a.who} color={a.color} size={26} />
+                                    <Avatar name={a.who} color={a.color} size={28} />
                                     <span>
                                         <strong>{a.who}</strong> {a.task ? <button onClick={() => openTask(a.task!)}>{a.text}</button> : a.text}
                                         <small>{data.projects.find((p) => p._id === a.project)?.name} · {ago(a.at)}</small>
@@ -114,22 +126,13 @@ export default function Home() {
 
             <h2 className="section-title">Projects</h2>
             <ul className="project-grid">
-                {projects.map((p, i) => {
-                    const mine = tasks.filter((t) => t.project === p._id);
-                    const done = mine.filter((t) => t.status === 'done').length;
-                    return (
-                        <li key={p._id}>
-                            <Reveal delay={i * 60}>
-                                <Link href={`/project/${p._id}`} className="project-card" style={{ borderTopColor: p.color }}>
-                                    <h3>{p.name}</h3>
-                                    <p>{p.description || 'No description'}</p>
-                                    <div className="split small muted"><span>{done} of {mine.length} done</span><span>{mine.length ? Math.round((done / mine.length) * 100) : 0}%</span></div>
-                                    <Progress done={done} total={mine.length} color={p.color} />
-                                </Link>
-                            </Reveal>
-                        </li>
-                    );
-                })}
+                {projects.map((p, i) => (
+                    <li key={p._id}>
+                        <Reveal delay={i * 60}>
+                            <ProjectCard project={p} tasks={tasks.filter((t) => t.project === p._id)} />
+                        </Reveal>
+                    </li>
+                ))}
             </ul>
         </>
     );

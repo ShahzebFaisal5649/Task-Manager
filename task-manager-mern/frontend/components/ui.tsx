@@ -1,12 +1,13 @@
 'use client';
 
-import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type Status, STATUS_LABEL, STATUSES } from '@/lib/types';
 import { Icon } from './Icon';
 
 export function LogoMark({ size = 30 }: { size?: number }) {
     return (
         <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-            <rect width="32" height="32" rx="6" fill="#2443b8" />
+            <rect width="32" height="32" rx="8" fill="#1f6b52" />
             <rect x="6" y="8" width="5" height="16" rx="1.5" fill="#fff" />
             <rect x="13.500" y="8" width="5" height="11" rx="1.500" fill="#fff" />
             <rect x="21" y="8" width="5" height="7" rx="1.500" fill="#f2b23a" />
@@ -17,7 +18,7 @@ export function LogoMark({ size = 30 }: { size?: number }) {
 export function Spinner({ label = 'Loading' }: { label?: string }) {
     return (
         <div role="status" className="loading">
-            <span className="loading-bars" aria-hidden="true"><i /><i /><i /></span>
+            <span className="loading-cards" aria-hidden="true"><i /><i /><i /></span>
             <span className="sr-only">{label}</span>
         </div>
     );
@@ -35,12 +36,7 @@ export function Avatar({ name, color, size = 28 }: { name: string; color: string
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
     return (
         <div className="empty">
-            <svg width="72" height="48" viewBox="0 0 72 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <rect x="1" y="1" width="20" height="46" rx="3" />
-                <rect x="26" y="1" width="20" height="46" rx="3" />
-                <rect x="51" y="1" width="20" height="46" rx="3" />
-                <rect className="empty-card" x="5" y="7" width="12" height="9" rx="1.500" />
-            </svg>
+            <span className="empty-art" aria-hidden="true"><i /><i /><i /><i /></span>
             <h3>{title}</h3>
             {children}
         </div>
@@ -170,6 +166,35 @@ export function Progress({ done, total, color }: { done: number; total: number; 
     return (
         <div className="progress" role="img" aria-label={`${done} of ${total} done`}>
             <i style={{ width: `${percent}%`, background: color }} />
+        </div>
+    );
+}
+
+export function Ring({ done, total, size = 56, color = 'var(--accent)' }: { done: number; total: number; size?: number; color?: string }) {
+    const percent = total ? Math.round((done / total) * 100) : 0;
+    const radius = (size - 7) / 2;
+    const around = 2 * Math.PI * radius;
+    return (
+        <span className="ring" role="img" aria-label={`${percent}% done`}>
+            <svg width={size} height={size} aria-hidden="true">
+                <circle className="track" cx={size / 2} cy={size / 2} r={radius} />
+                {percent > 0 && (
+                    <circle className="value" cx={size / 2} cy={size / 2} r={radius} stroke={color} strokeDasharray={around} strokeDashoffset={around * (1 - percent / 100)} style={{ '--around': around } as CSSProperties} />
+                )}
+            </svg>
+            <b aria-hidden="true">{percent}%</b>
+        </span>
+    );
+}
+
+/** A project's tasks split by stage. */
+export function StageBar({ tasks, tall = false }: { tasks: { status: Status }[]; tall?: boolean }) {
+    return (
+        <div className={tall ? 'stacked tall' : 'stacked'} role="img" aria-label={STATUSES.map((s) => `${tasks.filter((t) => t.status === s).length} ${STATUS_LABEL[s].toLowerCase()}`).join(', ')}>
+            {STATUSES.map((s) => {
+                const n = tasks.filter((t) => t.status === s).length;
+                return n ? <i key={s} className={`seg-${s}`} style={{ flexGrow: n }} /> : null;
+            })}
         </div>
     );
 }

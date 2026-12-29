@@ -2,7 +2,8 @@
 
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
-import { Avatar, CountUp, Empty, Reveal, Spinner } from '@/components/ui';
+import { Icon } from '@/components/Icon';
+import { Avatar, CountUp, Empty, Reveal, Spinner, StageBar } from '@/components/ui';
 import { liveTasks, useWorkspace } from '@/context/Workspace';
 import { PRIORITY_COLOR } from '@/lib/colors';
 import { addDays, formatDue, localToday, weekStart } from '@/lib/dates';
@@ -56,10 +57,10 @@ export default function Insights() {
             ) : (
                 <>
                     <dl className="stats">
-                        <div><dt>Complete</dt><dd><CountUp value={Math.round((done.length / tasks.length) * 100)} suffix="%" /></dd></div>
-                        <div><dt>Finished on time</dt><dd>{dated.length ? <CountUp value={Math.round((onTime / dated.length) * 100)} suffix="%" /> : '—'}</dd></div>
-                        <div><dt>Average days to finish</dt><dd>{age.length ? average.toFixed(1) : '—'}</dd></div>
-                        <div><dt>Open with nobody on it</dt><dd><CountUp value={nobody} /></dd></div>
+                        <div><dt>Complete<span><Icon name="check" /></span></dt><dd><CountUp value={Math.round((done.length / tasks.length) * 100)} suffix="%" /></dd></div>
+                        <div><dt>Finished on time<span><Icon name="calendar" /></span></dt><dd>{dated.length ? <CountUp value={Math.round((onTime / dated.length) * 100)} suffix="%" /> : '—'}</dd></div>
+                        <div><dt>Average days to finish<span><Icon name="chart" /></span></dt><dd>{age.length ? average.toFixed(1) : '—'}</dd></div>
+                        <div><dt>Open with nobody on it<span><Icon name="users" /></span></dt><dd><CountUp value={nobody} /></dd></div>
                     </dl>
                     <Reveal>
                         <section className="panel flush">
@@ -87,9 +88,7 @@ export default function Insights() {
                         <Reveal>
                             <section className="panel">
                                 <h2 className="panel-title">By stage</h2>
-                                <div className="stacked">
-                                    {STATUSES.map((s) => <i key={s} className={`seg-${s}`} style={{ flexGrow: tasks.filter((t) => t.status === s).length }} />)}
-                                </div>
+                                <StageBar tasks={tasks} tall />
                                 <ul className="keys">
                                     {STATUSES.map((s) => <li key={s}><i className={`seg-${s}`} />{STATUS_LABEL[s]}<b>{tasks.filter((t) => t.status === s).length}</b></li>)}
                                 </ul>

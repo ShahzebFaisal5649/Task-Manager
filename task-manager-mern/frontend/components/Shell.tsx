@@ -130,6 +130,7 @@ function Frame({ children }: { children: ReactNode }) {
 
     const unread = data?.unread ?? 0;
     const here = (href: string) => path === href || (href === '/projects' && path.startsWith('/project/'));
+    const addTask = () => newTask(path.startsWith('/project/') ? path.split('/')[2] : undefined);
 
     return (
         <div className="shell">
@@ -166,8 +167,8 @@ function Frame({ children }: { children: ReactNode }) {
 
             <div className="main">
                 <header className="top">
-                    <button className="icon-btn menu-btn" onClick={() => setMenu(true)} aria-label="Open menu"><Icon name="menu" /></button>
-                    <button className="search-btn" onClick={() => setPalette(true)}>
+                    <Link href="/dashboard" className="brand"><LogoMark size={28} /> TaskFlow</Link>
+                    <button className="search-btn" onClick={() => setPalette(true)} aria-label="Search tasks and projects">
                         <Icon name="search" size={16} /> <span>Search tasks and projects</span> <kbd>Ctrl K</kbd>
                     </button>
                     <button className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}>
@@ -177,12 +178,19 @@ function Frame({ children }: { children: ReactNode }) {
                         <Icon name="bell" />
                         {unread > 0 && <b />}
                     </Link>
-                    <button className="btn primary" onClick={() => newTask(path.startsWith('/project/') ? path.split('/')[2] : undefined)}>
-                        <Icon name="plus" size={16} /> <span className="wide">New task</span>
+                    <button className="btn primary new-task" onClick={addTask}>
+                        <Icon name="plus" size={16} /> New task
                     </button>
                 </header>
                 <main id="main" key={path} className="page">{children}</main>
             </div>
+            <nav className="tabbar" aria-label="Quick">
+                <Link href="/dashboard" aria-current={here('/dashboard') ? 'page' : undefined}><Icon name="home" size={21} />Home</Link>
+                <Link href="/tasks" aria-current={here('/tasks') ? 'page' : undefined}><Icon name="check" size={21} />Tasks</Link>
+                <button className="fab" onClick={addTask} aria-label="New task"><Icon name="plus" size={24} /></button>
+                <Link href="/projects" aria-current={here('/projects') ? 'page' : undefined}><Icon name="board" size={21} />Projects</Link>
+                <button onClick={() => setMenu(true)} aria-label="Open menu"><Icon name="menu" size={21} />More</button>
+            </nav>
             {palette && <Palette onClose={() => setPalette(false)} />}
         </div>
     );

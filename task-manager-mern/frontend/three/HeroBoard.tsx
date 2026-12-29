@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { PRIORITY_COLOR } from '@/lib/colors';
-import { createStage, drawn, easeOut, fit, floorLabel, uiFont } from './stage';
+import { cardStock, createStage, drawn, easeOut, fitDistance, gestures, mat, pins, scatter, tabletop, uiFont } from './stage';
 
 const LANES = ['To do', 'In progress', 'In review', 'Done'];
 const CARDS: [string, keyof typeof PRIORITY_COLOR, number][] = [
@@ -19,30 +19,42 @@ const CARDS: [string, keyof typeof PRIORITY_COLOR, number][] = [
     ['Register the domain', 'low', 3],
     ['Agree the sitemap', 'low', 3],
 ];
-const laneX = (lane: number) => (lane - 1.5) * 2.75;
-const slotZ = (slot: number) => -2.05 + slot * 1.22;
+/** Four columns side by side, or two by two on a phone so the cards stay readable. */
+function layout(narrow: boolean) {
+    return {
+        x: (lane: number) => (narrow ? (lane % 2 ? 1.32 : -1.32) : (lane - 1.5) * 2.7),
+        z: (lane: number, slot: number) => (narrow ? (lane < 2 ? -3.75 : 0.95) + slot * 0.92 : -2.05 + slot * 1.45),
+        // Overlapping cards lie on top of the one before.
+        y: (slot: number) => 0.17 + (narrow ? slot * 0.07 : 0),
+    };
+}
 
+/** The top of an index card: title over two lines, so it stays legible when small. */
 function face(title: string, priority: keyof typeof PRIORITY_COLOR, done: boolean) {
-    return drawn(512, 224, (c) => {
-        c.fillStyle = '#ffffff';
-        c.fillRect(0, 0, 512, 224);
-        c.fillStyle = done ? '#9a9d94' : PRIORITY_COLOR[priority];
-        c.fillRect(0, 0, 18, 224);
-        c.fillStyle = done ? '#6b6f68' : '#16181d';
-        c.font = uiFont(46);
-        c.fillText(fit(c, title, 440), 46, 80);
-        c.fillStyle = '#d9dbd4';
-        c.fillRect(46, 112, 330, 14);
-        c.fillRect(46, 144, 230, 14);
-        c.font = uiFont(34, 600);
-        c.fillStyle = done ? '#3d7a5a' : PRIORITY_COLOR[priority];
-        c.fillText(done ? 'finished' : `${priority} priority`, 46, 200);
+    return drawn(512, 256, (c) => {
+        c.fillStyle = '#fbf8f0';
+        c.fillRect(0, 0, 512, 256);
+        c.fillStyle = done ? '#7d9783' : PRIORITY_COLOR[priority];
+        c.fillRect(0, 0, 512, 26);
+        c.fillStyle = done ? '#6b6f68' : '#1c211e';
+        c.font = uiFont(58, 700);
+        const lines = [''];
+        for (const word of title.split(' ')) {
+            const last = lines.length - 1;
+            const next = lines[last] ? `${lines[last]} ${word}` : word;
+            if (c.measureText(next).width > 456 && lines[last]) lines.push(word);
+            else lines[last] = next;
+        }
+        lines.slice(0, 2).forEach((line, i) => c.fillText(line, 28, 100 + i * 66));
+        c.font = uiFont(36, 600);
+        c.fillStyle = done ? '#2f6b4b' : PRIORITY_COLOR[priority];
+        c.fillText(done ? 'finished' : `${priority} priority`, 28, 232);
     });
 }
 
 interface Card {
     mesh: THREE.Mesh;
-    top: THREE.MeshLambertMaterial;
+    top: THREE.MeshStandardMaterial;
     index: number;
     lane: number;
     from: THREE.Vector3;
@@ -50,56 +62,53 @@ interface Card {
     t: number;
 }
 
-/** A working board in three dimensions: cards travel towards Done, and a click sends one on. */
-export default function HeroBoard() {
+/** A working board on a wooden table: cards travel towards Done, and a click sends one on. */
+export default function HeroBoard({ dark = false }: { dark?: boolean }) {
     const holder = useRef<HTMLDivElement>(null);
     const [failed, setFailed] = useState(false);
 
     useEffect(() => {
         const host = holder.current!;
-        const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+        const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
         const pointer = { x: 0, y: 0 };
         const eye = { x: 0, y: 0 };
-        let distance = 17;
-        let wait = 1.4;
+        const narrow = host.clientWidth < 600;
+        const place = layout(narrow);
+        const target = new THREE.Vector3(0, 0, narrow ? 0 : 0.15);
+        const box = narrow
+            ? new THREE.Box3(new THREE.Vector3(-2.75, 0, -4.7), new THREE.Vector3(2.75, 0.7, 4.7))
+            : new THREE.Box3(new THREE.Vector3(-5.5, 0, -3), new THREE.Vector3(5.5, 0.9, 3.4));
+        const towards = new THREE.Vector3();
         const cards: Card[] = [];
+        const labels = pins(host);
 
         const stage = createStage({
             host,
             camera,
-            onResize(width, height) {
-                camera.aspect = width / height;
-                // Far enough back that all four lanes fit, however narrow the window.
-                distance = Math.max(12.8, 6.15 / Math.tan(THREE.MathUtils.degToRad(17)) / camera.aspect);
-                camera.updateProjectionMatrix();
-            },
             onFrame(time, delta) {
                 if (!stage) return false;
-                if (!stage.reduced) {
-                    wait -= delta;
-                    if (wait <= 0) {
-                        advance(pickNext());
-                        wait = 1.9;
-                    }
-                }
                 for (const card of cards) {
                     if (card.t >= 1) continue;
-                    card.t = Math.min(1, card.t + delta / 0.9);
+                    card.t = Math.min(1, card.t + delta / 0.95);
                     const e = stage.reduced ? 1 : easeOut(card.t);
                     card.mesh.position.lerpVectors(card.from, card.to, e);
-                    card.mesh.position.y += Math.sin(Math.PI * e) * 1.7;
-                    card.mesh.rotation.z = -Math.sin(Math.PI * e) * 0.22 * Math.sign(card.to.x - card.from.x);
+                    card.mesh.position.y += Math.sin(Math.PI * e) * 1.6;
+                    card.mesh.rotation.z = -Math.sin(Math.PI * e) * 0.2 * Math.sign(card.to.x - card.from.x);
                 }
                 eye.x += (pointer.x - eye.x) * 0.05;
                 eye.y += (pointer.y - eye.y) * 0.05;
                 const intro = stage.reduced ? 1 : easeOut(time / 1.8);
                 const scroll = Math.min(1, window.scrollY / 700);
-                const yaw = -0.12 + eye.x * 0.25 + (1 - intro) * 0.7;
-                const pitch = 0.98 + eye.y * 0.08 + scroll * 0.3;
-                const far = distance * (1.3 - intro * 0.3);
-                camera.position.set(Math.sin(yaw) * Math.cos(pitch) * far, Math.sin(pitch) * far, Math.cos(yaw) * Math.cos(pitch) * far);
-                camera.lookAt(0, 0, 0.2);
-                return !stage.reduced || cards.some((c) => c.t < 1);
+                const yaw = -0.14 + eye.x * 0.2 + (1 - intro) * 0.6;
+                const pitch = (narrow ? 1.15 : 0.95) + eye.y * 0.07 + scroll * (narrow ? 0.15 : 0.3);
+                towards.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+                const distance = fitDistance(camera, towards, box, target) * (1.3 - intro * 0.3);
+                camera.position.copy(target).addScaledVector(towards, distance);
+                camera.lookAt(target);
+                labels.place(camera);
+                // Frames are only drawn while something is moving: a still table costs nothing.
+                const settling = Math.abs(pointer.x - eye.x) + Math.abs(pointer.y - eye.y) > 0.002;
+                return cards.some((c) => c.t < 1) || (!stage.reduced && (time < 1.8 || settling));
             },
         });
         if (!stage) {
@@ -110,7 +119,7 @@ export default function HeroBoard() {
         const slotOf = (lane: number, except: Card) => cards.filter((c) => c !== except && c.lane === lane).length;
         const settle = (card: Card, lane: number, slot: number) => {
             card.from.copy(card.mesh.position);
-            card.to.set(laneX(lane), 0.22, slotZ(slot));
+            card.to.set(place.x(lane), place.y(slot), place.z(lane, slot));
             card.lane = lane;
             card.t = 0;
         };
@@ -129,7 +138,7 @@ export default function HeroBoard() {
             cards
                 .filter((c) => c !== card && c.lane === old)
                 .sort((a, b) => a.to.z - b.to.z)
-                .forEach((c, slot) => Math.abs(c.to.z - slotZ(slot)) > 0.01 && settle(c, c.lane, slot));
+                .forEach((c, slot) => Math.abs(c.to.z - place.z(c.lane, slot)) > 0.01 && settle(c, c.lane, slot));
             stage!.request();
         }
         /** Work flows rightwards; a crowded Done column sends one back to the start. */
@@ -140,32 +149,33 @@ export default function HeroBoard() {
             return open[Math.floor(Math.random() * open.length)];
         }
 
-        const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.16 }));
-        floor.rotation.x = -Math.PI / 2;
-        floor.position.y = -0.14;
-        floor.receiveShadow = true;
-        stage.scene.add(floor);
+        stage.scene.add(tabletop(narrow ? 5.6 : 11.4, narrow ? 9.6 : 6.8, dark));
         LANES.forEach((name, lane) => {
-            const tray = new THREE.Mesh(new RoundedBoxGeometry(2.55, 0.18, 5.4, 3, 0.09), new THREE.MeshLambertMaterial({ color: lane === 3 ? '#cfd9cc' : '#dcdad2' }));
-            tray.position.set(laneX(lane), -0.03, -0.25);
-            tray.receiveShadow = true;
-            const label = floorLabel(name, 2.6, '#8a8d86');
-            label.position.set(laneX(lane), 0, 2.95);
-            stage.scene.add(tray, label);
+            const tray = mat(2.5, narrow ? 4.4 : 5.8, lane === 3 ? '#4e6f5b' : '#e4dccb');
+            tray.position.x = place.x(lane);
+            tray.position.z = narrow ? (lane < 2 ? -2.35 : 2.35) : 0.1;
+            stage.scene.add(tray);
+            labels.add(name, narrow ? new THREE.Vector3(place.x(lane), 0.5, lane < 2 ? -4.55 : 0.15) : new THREE.Vector3(place.x(lane), 0.1, 3.15), 'lane-pin');
         });
 
-        const geometry = new RoundedBoxGeometry(2.3, 0.2, 1.05, 3, 0.07);
-        const flat = new THREE.PlaneGeometry(2.2, 0.96);
+        const geometry = new RoundedBoxGeometry(2.25, 0.12, 1.26, 3, 0.04);
+        const flat = new THREE.PlaneGeometry(2.21, 1.22);
         const counts = [0, 0, 0, 0];
+        const random = scatter(5);
         CARDS.forEach(([title, priority, lane], index) => {
-            const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: '#ffffff' }));
-            const top = new THREE.MeshLambertMaterial({ map: face(title, priority, lane === 3) });
+            const mesh = new THREE.Mesh(geometry, cardStock('#f6f2e8'));
+            const top = new THREE.MeshStandardMaterial({ map: face(title, priority, lane === 3), roughness: 0.8 });
             const paper = new THREE.Mesh(flat, top);
             paper.rotation.x = -Math.PI / 2;
-            paper.position.y = 0.102;
+            paper.position.y = 0.062;
+            paper.receiveShadow = true;
             mesh.add(paper);
             mesh.castShadow = true;
-            mesh.position.set(laneX(lane), 0.22, slotZ(counts[lane]++));
+            mesh.receiveShadow = true;
+            // Nobody lays cards down perfectly square.
+            mesh.rotation.y = (random() - 0.5) * 0.07;
+            const slot = counts[lane]++;
+            mesh.position.set(place.x(lane), place.y(slot), place.z(lane, slot));
             stage.scene.add(mesh);
             cards.push({ mesh, top, index, lane, from: mesh.position.clone(), to: mesh.position.clone(), t: 1 });
         });
@@ -175,25 +185,41 @@ export default function HeroBoard() {
             return cards.find((c) => c.mesh === hit);
         };
         const move = (e: PointerEvent) => {
-            const box = host.getBoundingClientRect();
-            pointer.x = ((e.clientX - box.left) / box.width - 0.5) * 2;
-            pointer.y = ((e.clientY - box.top) / box.height - 0.5) * 2;
-            stage.canvas.style.cursor = cardAt(e) ? 'pointer' : 'default';
+            const area = host.getBoundingClientRect();
+            pointer.x = ((e.clientX - area.left) / area.width - 0.5) * 2;
+            pointer.y = ((e.clientY - area.top) / area.height - 0.5) * 2;
             stage.request();
         };
-        const click = (e: PointerEvent) => {
-            advance(cardAt(e));
-            wait = 2.5;
-        };
-        const scrolled = () => stage.request();
         stage.canvas.addEventListener('pointermove', move);
-        stage.canvas.addEventListener('pointerup', click);
+        gestures(stage.canvas, {
+            tap: (e) => {
+                advance(cardAt(e));
+                next(2500);
+            },
+            drag: () => {},
+            hover: (e) => (stage.canvas.style.cursor = e && cardAt(e) ? 'pointer' : 'default'),
+        });
+        let timer = 0;
+        /** Sends a card on by itself now and then, unless the reader asked for less motion. */
+        function next(after: number) {
+            clearTimeout(timer);
+            if (stage!.reduced) return;
+            timer = window.setTimeout(() => {
+                const area = host.getBoundingClientRect();
+                if (!document.hidden && area.bottom > 0 && area.top < window.innerHeight) advance(pickNext());
+                next(1900);
+            }, after);
+        }
+        next(1500);
+        const scrolled = () => stage.request();
         window.addEventListener('scroll', scrolled, { passive: true });
         return () => {
             window.removeEventListener('scroll', scrolled);
+            clearTimeout(timer);
+            labels.remove();
             stage.dispose();
         };
-    }, []);
+    }, [dark]);
 
     if (failed) {
         return (

@@ -1,8 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
-import { Avatar, Empty, Progress, Reveal, Spinner } from '@/components/ui';
+import { Icon } from '@/components/Icon';
+import { ProjectCard } from '@/components/ProjectCard';
+import { Empty, Reveal, Spinner } from '@/components/ui';
 import { useWorkspace } from '@/context/Workspace';
 
 export default function Projects() {
@@ -19,7 +20,7 @@ export default function Projects() {
                 <button className="btn primary" onClick={newProject}>New project</button>
             </div>
             <div className="toolbar">
-                <div role="group" aria-label="Show" className="tabs">
+                <div role="group" aria-label="Show" className="segmented">
                     <button aria-pressed={!archived} onClick={() => setArchived(false)}>Active</button>
                     <button aria-pressed={archived} onClick={() => setArchived(true)}>Archived</button>
                 </div>
@@ -29,24 +30,18 @@ export default function Projects() {
                 <Empty title={search ? 'No project matches that search.' : archived ? 'No archived projects' : 'No projects yet'} />
             ) : (
                 <ul className="project-grid">
-                    {shown.map((p, i) => {
-                        const tasks = data.tasks.filter((t) => t.project === p._id);
-                        const done = tasks.filter((t) => t.status === 'done').length;
-                        return (
-                            <li key={p._id}>
-                                <Reveal delay={i * 50}>
-                                    <Link href={`/project/${p._id}`} className="project-card" style={{ borderTopColor: p.color }}>
-                                        <span className="code">{p.key} · your role: {p.role}</span>
-                                        <h3>{p.name}</h3>
-                                        <p>{p.description || 'No description'}</p>
-                                        <div className="split small muted"><span>{done} of {tasks.length} done</span></div>
-                                        <Progress done={done} total={tasks.length} color={p.color} />
-                                        <span className="faces">{p.members.slice(0, 6).map((m) => <Avatar key={m._id} name={m.name} color={m.color} size={26} />)}</span>
-                                    </Link>
-                                </Reveal>
-                            </li>
-                        );
-                    })}
+                    {shown.map((p, i) => (
+                        <li key={p._id}>
+                            <Reveal delay={i * 50}>
+                                <ProjectCard project={p} tasks={data.tasks.filter((t) => t.project === p._id)} />
+                            </Reveal>
+                        </li>
+                    ))}
+                    {!archived && !search && (
+                        <li>
+                            <button className="new-card" onClick={newProject}><Icon name="plus" size={24} />New project</button>
+                        </li>
+                    )}
                 </ul>
             )}
         </>

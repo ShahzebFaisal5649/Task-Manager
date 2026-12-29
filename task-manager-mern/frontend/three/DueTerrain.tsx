@@ -6,10 +6,9 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { useTheme } from '@/components/ui';
 import { addDays, formatDue, localToday, weekStart } from '@/lib/dates';
 import type { Task } from '@/lib/types';
-import { createStage, easeOut, floorLabel } from './stage';
+import { cardStock, createStage, easeOut, fitDistance, gestures, pins, tabletop } from './stage';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const STEP = 1.25;
 
 /**
  * Six weeks of deadlines as a landscape: each pillar is a day, its height the number of
@@ -32,21 +31,24 @@ export default function DueTerrain({ tasks, selected, onSelect }: { tasks: Task[
 
     useEffect(() => {
         const host = holder.current!;
-        const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+        const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 200);
         const today = localToday();
         const start = addDays(weekStart(today), -7);
+        const narrow = host.clientWidth < 600;
         const pillars: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
-        let distance = 16;
+        const labels = pins(host);
+        const step = 1.2;
+        const weekSpace = narrow ? 1.9 : 1.8;
+        const left = -3.5 * step - weekSpace;
+        // Exactly the tabletop, plus room for the tallest pillar.
+        const bounds = new THREE.Box3(new THREE.Vector3(left, -0.5, 0.4 - (6 * step + 1.5) / 2), new THREE.Vector3(3.5 * step + 0.3, 1.6, 0.4 + (6 * step + 1.5) / 2));
+        const target = bounds.getCenter(new THREE.Vector3());
+        const towards = new THREE.Vector3();
         let turn = 0;
 
         const stage = createStage({
             host,
             camera,
-            onResize(width, height) {
-                camera.aspect = width / height;
-                distance = Math.max(17, 7.4 / Math.tan(THREE.MathUtils.degToRad(16)) / camera.aspect);
-                camera.updateProjectionMatrix();
-            },
             onFrame(time) {
                 if (!stage) return false;
                 pillars.forEach((p, i) => {
@@ -56,9 +58,12 @@ export default function DueTerrain({ tasks, selected, onSelect }: { tasks: Task[
                     p.position.y = height / 2;
                     p.material.emissive.set(p.userData.day === chosen.current ? '#4a4a4a' : p.userData.hot ? '#2a2a2a' : '#000000');
                 });
-                const yaw = turn + (stage.reduced ? 0 : (1 - easeOut(time / 1.8)) * 0.8);
-                camera.position.set(Math.sin(yaw) * distance * 0.62 - 0.8, distance * 0.66, Math.cos(yaw) * distance * 0.66);
-                camera.lookAt(-0.8, 0, 1);
+                const yaw = turn + (stage.reduced ? 0 : (1 - easeOut(time / 1.8)) * 0.7);
+                // Steeper on a phone, so the six weeks fill a tall, narrow box.
+                towards.set(Math.sin(yaw) * 0.55, narrow ? 1.1 : 0.75, Math.cos(yaw) * 0.62).normalize();
+                camera.position.copy(target).addScaledVector(towards, fitDistance(camera, towards, bounds, target));
+                camera.lookAt(target);
+                labels.place(camera);
                 return !stage.reduced && time < 2;
             },
         });
@@ -68,12 +73,12 @@ export default function DueTerrain({ tasks, selected, onSelect }: { tasks: Task[
         }
         redraw.current = stage.request;
 
+        const dark = theme === 'dark';
         const geometry = new RoundedBoxGeometry(1, 1, 1, 2, 0.06);
-        const muted = theme === 'dark' ? '#a8aaa4' : '#666a72';
-        const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.14 }));
-        floor.rotation.x = -Math.PI / 2;
-        floor.receiveShadow = true;
-        stage.scene.add(floor);
+        const table = tabletop(3.5 * step + 0.3 - left, 6 * step + 1.5, dark);
+        table.position.x = (3.5 * step + 0.3 + left) / 2;
+        table.position.z = 0.4;
+        stage.scene.add(table);
 
         for (let week = 0; week < 6; week += 1) {
             for (let day = 0; day < 7; day += 1) {
@@ -81,64 +86,44 @@ export default function DueTerrain({ tasks, selected, onSelect }: { tasks: Task[
                 const due = tasks.filter((t) => t.dueDate === date);
                 const openCount = due.filter((t) => t.status !== 'done').length;
                 const color = !due.length
-                    ? theme === 'dark' ? '#353840' : '#d6d4cb'
+                    ? dark ? '#3b403b' : '#efe8d8'
                     : !openCount ? '#3d7a5a' : date < today ? '#b4371f' : date === today ? '#c98a16' : '#2443b8';
-                const pillar = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
-                pillar.position.set((day - 3) * STEP, 0, (week - 2.5) * STEP);
+                const pillar = new THREE.Mesh(geometry, cardStock(color));
+                pillar.position.set((day - 3) * step, 0, (week - 2.5) * step);
                 pillar.castShadow = true;
                 pillar.receiveShadow = true;
-                pillar.userData = { day: date, height: due.length ? 0.35 + Math.min(8, due.length) * 0.42 : 0.12, count: due.length };
+                pillar.userData = { day: date, height: due.length ? 0.35 + Math.min(8, due.length) * 0.42 : 0.1, count: due.length };
                 pillars.push(pillar);
                 stage.scene.add(pillar);
             }
-            const label = floorLabel(formatDue(addDays(start, week * 7)), 2.2, muted);
-            label.position.set(-4 * STEP - 0.4, 0.01, (week - 2.5) * STEP);
-            stage.scene.add(label);
+            labels.add(formatDue(addDays(start, week * 7)), new THREE.Vector3(left + 0.15, 0, (week - 2.5) * step), 'row-pin', 'left');
         }
-        DAYS.forEach((name, day) => {
-            const label = floorLabel(name, 2.2, muted);
-            label.position.set((day - 3) * STEP, 0.01, 3.5 * STEP);
-            stage.scene.add(label);
-        });
+        DAYS.forEach((name, day) => labels.add(narrow ? name.slice(0, 2) : name, new THREE.Vector3((day - 3) * step, 0, 3.5 * step), 'lane-pin'));
 
         let hot: (typeof pillars)[number] | null = null;
-        let drag: { x: number; moved: boolean } | null = null;
         const at = (e: PointerEvent) => stage.pick(e, camera, pillars) as typeof hot;
-        const down = (e: PointerEvent) => (drag = { x: e.clientX, moved: false });
-        const move = (e: PointerEvent) => {
-            if (drag && Math.abs(e.clientX - drag.x) > 4) drag.moved = true;
-            if (drag?.moved) {
-                turn = Math.max(-0.8, Math.min(0.8, turn - (e.clientX - drag.x) * 0.006));
-                drag.x = e.clientX;
-            } else {
-                const next = at(e);
-                if (hot) hot.userData.hot = false;
-                hot = next;
-                if (hot) hot.userData.hot = true;
-                stage.canvas.style.cursor = hot ? 'pointer' : 'grab';
-                setHover(hot ? `${formatDue(hot.userData.day)}: ${hot.userData.count} due` : '');
-            }
-            stage.request();
-        };
-        const up = (e: PointerEvent) => {
-            const pillar = drag && !drag.moved ? at(e) : null;
-            drag = null;
-            if (pillar) pick.current(pillar.userData.day as string);
-        };
-        const leave = () => {
-            drag = null;
+        const mark = (next: typeof hot) => {
             if (hot) hot.userData.hot = false;
-            hot = null;
-            setHover('');
+            hot = next;
+            if (hot) hot.userData.hot = true;
+            stage.canvas.style.cursor = hot ? 'pointer' : 'grab';
+            setHover(hot ? `${formatDue(hot.userData.day)}: ${hot.userData.count} due` : '');
             stage.request();
         };
-        stage.canvas.addEventListener('pointerdown', down);
-        stage.canvas.addEventListener('pointermove', move);
-        stage.canvas.addEventListener('pointerup', up);
-        stage.canvas.addEventListener('pointerleave', leave);
-        stage.canvas.addEventListener('pointercancel', leave);
+        gestures(stage.canvas, {
+            tap: (e) => {
+                const pillar = at(e);
+                if (pillar) pick.current(pillar.userData.day as string);
+            },
+            drag: (pixels) => {
+                turn = Math.max(-0.7, Math.min(0.7, turn - pixels * 0.005));
+                stage.request();
+            },
+            hover: (e) => mark(e ? at(e) : null),
+        });
         return () => {
             redraw.current = undefined;
+            labels.remove();
             stage.dispose();
         };
     }, [tasks, theme]);
