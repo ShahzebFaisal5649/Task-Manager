@@ -7,10 +7,10 @@ import { Icon } from './Icon';
 export function LogoMark({ size = 30 }: { size?: number }) {
     return (
         <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-            <rect width="32" height="32" rx="8" fill="#1f6b52" />
+            <rect width="32" height="32" rx="8" fill="#5b3df5" />
             <rect x="6" y="8" width="5" height="16" rx="1.5" fill="#fff" />
             <rect x="13.500" y="8" width="5" height="11" rx="1.500" fill="#fff" />
-            <rect x="21" y="8" width="5" height="7" rx="1.500" fill="#f2b23a" />
+            <rect x="21" y="8" width="5" height="7" rx="1.500" fill="#c5b8ff" />
         </svg>
     );
 }

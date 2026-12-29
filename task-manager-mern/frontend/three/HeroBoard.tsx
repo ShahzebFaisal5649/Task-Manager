@@ -32,11 +32,11 @@ function layout(narrow: boolean) {
 /** The top of an index card: title over two lines, so it stays legible when small. */
 function face(title: string, priority: keyof typeof PRIORITY_COLOR, done: boolean) {
     return drawn(512, 256, (c) => {
-        c.fillStyle = '#fbf8f0';
+        c.fillStyle = '#ffffff';
         c.fillRect(0, 0, 512, 256);
-        c.fillStyle = done ? '#7d9783' : PRIORITY_COLOR[priority];
+        c.fillStyle = done ? '#9a9daa' : PRIORITY_COLOR[priority];
         c.fillRect(0, 0, 512, 26);
-        c.fillStyle = done ? '#6b6f68' : '#1c211e';
+        c.fillStyle = done ? '#6c6f7a' : '#1b1d22';
         c.font = uiFont(58, 700);
         const lines = [''];
         for (const word of title.split(' ')) {
@@ -47,7 +47,7 @@ function face(title: string, priority: keyof typeof PRIORITY_COLOR, done: boolea
         }
         lines.slice(0, 2).forEach((line, i) => c.fillText(line, 28, 100 + i * 66));
         c.font = uiFont(36, 600);
-        c.fillStyle = done ? '#2f6b4b' : PRIORITY_COLOR[priority];
+        c.fillStyle = done ? '#1f8a5b' : PRIORITY_COLOR[priority];
         c.fillText(done ? 'finished' : `${priority} priority`, 28, 232);
     });
 }
@@ -151,7 +151,7 @@ export default function HeroBoard({ dark = false }: { dark?: boolean }) {
 
         stage.scene.add(tabletop(narrow ? 5.6 : 11.4, narrow ? 9.6 : 6.8, dark));
         LANES.forEach((name, lane) => {
-            const tray = mat(2.5, narrow ? 4.4 : 5.8, lane === 3 ? '#4e6f5b' : '#e4dccb');
+            const tray = mat(2.5, narrow ? 4.4 : 5.8, lane === 3 ? '#3d8f6c' : '#e4e5ec');
             tray.position.x = place.x(lane);
             tray.position.z = narrow ? (lane < 2 ? -2.35 : 2.35) : 0.1;
             stage.scene.add(tray);
@@ -163,7 +163,7 @@ export default function HeroBoard({ dark = false }: { dark?: boolean }) {
         const counts = [0, 0, 0, 0];
         const random = scatter(5);
         CARDS.forEach(([title, priority, lane], index) => {
-            const mesh = new THREE.Mesh(geometry, cardStock('#f6f2e8'));
+            const mesh = new THREE.Mesh(geometry, cardStock('#fbfbfd'));
             const top = new THREE.MeshStandardMaterial({ map: face(title, priority, lane === 3), roughness: 0.8 });
             const paper = new THREE.Mesh(flat, top);
             paper.rotation.x = -Math.PI / 2;

@@ -181,9 +181,9 @@ export function scatter(seed = 7) {
 function grain(dark: boolean) {
     const random = scatter(11);
     return drawn(1024, 1024, (c) => {
-        c.fillStyle = dark ? '#4a3626' : '#c59a6b';
+        c.fillStyle = dark ? '#2a2c34' : '#e3ddd3';
         c.fillRect(0, 0, 1024, 1024);
-        const tones = dark ? ['#3a2a1d', '#56402c', '#322318', '#5e4832'] : ['#b3855a', '#d2aa7c', '#a97c52', '#cda272'];
+        const tones = dark ? ['#20222a', '#343742', '#1c1e25', '#3a3d49'] : ['#cfc7ba', '#eeeae3', '#c6beb0', '#e9e4dc'];
         for (let i = 0; i < 520; i += 1) {
             const y = random() * 1024;
             const wave = 2 + random() * 7;
@@ -197,7 +197,7 @@ function grain(dark: boolean) {
         }
         // Joins between the planks.
         c.globalAlpha = 0.45;
-        c.fillStyle = dark ? '#201610' : '#8a623f';
+        c.fillStyle = dark ? '#15161b' : '#b9b0a2';
         for (let y = 255; y < 1000; y += 256) c.fillRect(0, y, 1024, 2);
         c.globalAlpha = 1;
     });

@@ -14,8 +14,8 @@ const LANE = 2.85;
 const WIDE = 2.6;
 /** Taller stacks than this are cut off and counted; the list under the view has every task. */
 const MOST = 12;
-const DONE = '#8fa393';
-const DUE = { late: '#b4371f', today: '#c98a16', coming: '#2443b8', none: '#8a8d86' };
+const DONE = '#a3a6b4';
+const DUE = { late: '#d23349', today: '#d07a06', coming: '#5b3df5', none: '#8b8e99' };
 
 type Mode = 'priority' | 'due';
 
@@ -131,8 +131,8 @@ export default function ProjectStacks({ tasks, code, onOpen }: { tasks: Task[]; 
         const body = new RoundedBoxGeometry(WIDE, high, 1.1, 3, 0.06);
         const face = new THREE.PlaneGeometry(WIDE - 0.26, high - 0.08);
         const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(WIDE + 0.04, high + 0.04, 1.14));
-        const paper = dark ? '#2a2f2b' : '#fbf8f0';
-        const ink = dark ? '#f1eee6' : '#1c211e';
+        const paper = dark ? '#262932' : '#ffffff';
+        const ink = dark ? '#f2f2f5' : '#1b1d22';
         const table = tabletop(4 * LANE + 0.5, 2.5, dark);
         table.position.z = 0.25;
         stage.scene.add(table);
@@ -143,7 +143,7 @@ export default function ProjectStacks({ tasks, code, onOpen }: { tasks: Task[]; 
         stacks.forEach((stack, index) => {
             const x = laneX(index);
             const shown = stack.slice(0, MOST);
-            const pad = mat(WIDE + 0.14, 1.4, dark ? '#2f332f' : '#e8e0cf');
+            const pad = mat(WIDE + 0.14, 1.4, dark ? '#2b2e37' : '#e4e5ec');
             pad.position.x = x;
             stage.scene.add(pad);
             // On a phone the buttons above already name the columns.

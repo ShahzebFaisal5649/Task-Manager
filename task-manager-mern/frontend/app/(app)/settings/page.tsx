@@ -88,7 +88,7 @@ export default function Settings() {
                         <button className="btn" onClick={logout}>Sign out</button>
                     </div>
                     <h3>Your data</h3>
-                    <p className="muted small">A JSON copy of your profile, the projects you belong to, their tasks and your comments.</p>
+                    <p className="muted small">A JSON copy of your profile, your notifications, your comments, and the projects you belong to with their tasks and activity.</p>
                     <button className="btn" onClick={download}>Download my data</button>
                     </div>
                 </section>

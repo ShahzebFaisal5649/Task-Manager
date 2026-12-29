@@ -82,7 +82,7 @@ const FEATURES = [
     ['comment', 'The story stays with the task', 'Comments, checklists, assignments and a history of who changed what.'],
     ['bell', 'Told when it matters', 'A notice when someone assigns you work, comments on it or finishes something you added.'],
     ['search', 'Find anything', 'Press Ctrl K to jump to a task, a project or a page without touching the mouse.'],
-    ['download', 'Your data leaves with you', 'Export a board as CSV, or everything about your account as JSON.'],
+    ['download', 'Spreadsheets in and out', 'Import and export boards as CSV, send due dates to your calendar and print a status report.'],
 ] as const;
 
 /** Screens captured from the app itself. */
@@ -145,7 +145,7 @@ export function Landing() {
                             <a href="#writing" className="btn big">Try the quick entry</a>
                         </div>
                         <ul className="facts">
-                            {['Mouse, touch and keyboard', 'Light and dark', 'CSV and JSON export'].map((fact) => <li key={fact}><Icon name="check" size={15} />{fact}</li>)}
+                            {['Mouse, touch and keyboard', 'Light and dark', 'CSV in and out'].map((fact) => <li key={fact}><Icon name="check" size={15} />{fact}</li>)}
                         </ul>
                     </div>
                     <div className="hero-stage">

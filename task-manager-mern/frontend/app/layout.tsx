@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from 'next';
 import { Toaster } from '@/components/ui';
 import { AuthProvider } from '@/context/Auth';
-import '@fontsource/schibsted-grotesk/400.css';
-import '@fontsource/schibsted-grotesk/500.css';
-import '@fontsource/schibsted-grotesk/600.css';
-import '@fontsource/schibsted-grotesk/700.css';
-import '@fontsource/schibsted-grotesk/800.css';
+import '@fontsource/outfit/400.css';
+import '@fontsource/outfit/500.css';
+import '@fontsource/outfit/600.css';
+import '@fontsource/outfit/700.css';
+import '@fontsource/outfit/800.css';
 import './globals.css';
 
 export const metadata: Metadata = {

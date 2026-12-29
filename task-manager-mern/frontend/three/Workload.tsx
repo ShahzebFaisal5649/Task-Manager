@@ -10,7 +10,7 @@ import { type Project, STATUS_LABEL, STATUSES, type Task } from '@/lib/types';
 import { useTheme } from '@/components/ui';
 import { cardStock, createStage, easeOut, fitDistance, gestures, mat, pins, tabletop } from './stage';
 
-const DONE_COLOR = '#aeb1a8';
+const DONE_COLOR = '#aeb0bb';
 const SLAB = 0.26;
 
 /**
@@ -95,7 +95,7 @@ export default function Workload({ projects, tasks, onOpen }: { projects: Projec
                 const x = laneX(lane);
                 const stack = tasks.filter((t) => t.project === project._id && t.status === status);
                 tallest = Math.max(tallest, Math.min(16, stack.length));
-                const pad = mat(1.85, 1.34, dark ? '#2f332f' : '#e8e0cf');
+                const pad = mat(1.85, 1.34, dark ? '#2b2e37' : '#e4e5ec');
                 pad.position.x = x;
                 pad.position.z = z;
                 stage.scene.add(pad);
@@ -107,7 +107,7 @@ export default function Workload({ projects, tasks, onOpen }: { projects: Projec
                     slab.userData = { task, rest: slab.position.y };
                     // Overdue work gets an outline so it is not marked by colour alone.
                     if (status !== 'done' && dueGroup(task.dueDate, today) === 'Overdue') {
-                        slab.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: dark ? '#f4f0e6' : '#1c211e' })));
+                        slab.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: dark ? '#f4f4f7' : '#1b1d22' })));
                     }
                     slabs.push(slab);
                     stage.scene.add(slab);

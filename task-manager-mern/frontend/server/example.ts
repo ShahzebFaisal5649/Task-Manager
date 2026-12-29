@@ -10,7 +10,7 @@ const PROJECTS: { name: string; description: string; color: string; tasks: Seed[
     {
         name: 'Studio website',
         description: 'New site for a photography studio',
-        color: '#2443b8',
+        color: '#5b3df5',
         tasks: [
             ['Write copy for the services page', 'todo', 'medium', 3, ['copy']],
             ['Choose twelve portfolio photos', 'todo', 'high', 1, ['design']],

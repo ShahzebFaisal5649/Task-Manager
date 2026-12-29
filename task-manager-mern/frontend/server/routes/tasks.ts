@@ -1,6 +1,6 @@
 import { moveTask } from '@/lib/board';
 import { breakdown, draftTask } from '@/lib/gemini';
-import { type Status, STATUS_LABEL, type TaskDraft } from '@/lib/types';
+import { type Status, STATUS_LABEL, STATUSES, type TaskDraft } from '@/lib/types';
 import { InputError, isDate, isStatus, taskFields, text } from '@/lib/validate';
 import { log, notify, project, task, touch, toTask } from '../access';
 import type { Query, Row } from '../db';
@@ -52,6 +52,51 @@ route('POST', 'projects/:id/tasks', async (ctx) => {
         await log(q, home.id, row.id, ctx.user.id, `added ${reference(home, row)} “${row.title}”`);
         await notify(q, [who], ctx.user.id, `${ctx.user.name} assigned you ${reference(home, row)}`, row.title, link(row));
         return toTask(row);
+    });
+});
+
+const IMPORT_LIMIT = 200;
+
+/** Adds the rows of a spreadsheet. All of them are checked first: a bad row means nothing is added. */
+route('POST', 'projects/:id/import', async (ctx) => {
+    const home = await project(ctx, ctx.params[0], 'member');
+    await rateLimit(ctx.db.query, `import:${ctx.user.id}`, 20, 3600);
+    const rows = ctx.body.rows;
+    if (!Array.isArray(rows) || !rows.length) throw new InputError('The file has no tasks in it.');
+    if (rows.length > IMPORT_LIMIT) throw new InputError(`Import at most ${IMPORT_LIMIT} tasks at a time.`);
+    return ctx.db.tx(async (q) => {
+        const [{ n }] = await q('select count(*) as n from taskflow.tasks where project_id = $1', [home.id]);
+        if (Number(n) + rows.length > MAX_TASKS) fail(400, `A project can hold ${MAX_TASKS} tasks. There is room for ${MAX_TASKS - Number(n)} more.`);
+        const people = await q(
+            'select u.id, u.name, u.email from taskflow.members m join taskflow.users u on u.id = m.user_id where m.project_id = $1',
+            [home.id],
+        );
+        const told = new Map<number, number>();
+        for (const [index, raw] of (rows as Record<string, unknown>[]).entries()) {
+            let draft: TaskDraft;
+            let who: number | null = null;
+            try {
+                const said = String(raw?.status ?? '').toLowerCase();
+                const status = STATUSES.find((s) => s === said || STATUS_LABEL[s].toLowerCase() === said) ?? (said || undefined);
+                draft = taskFields({ ...raw, status, priority: String(raw?.priority ?? '').toLowerCase() || undefined }) as TaskDraft;
+                const named = String(raw?.assignee ?? '').trim().toLowerCase();
+                if (named) {
+                    const found = people.filter((p) => p.email === named || String(p.name).toLowerCase() === named);
+                    if (found.length !== 1) throw new InputError(`“${raw.assignee}” does not match one person in this project.`);
+                    who = found[0].id as number;
+                }
+            } catch (error) {
+                if (error instanceof InputError) throw new InputError(`Row ${index + 2}: ${error.message}`);
+                throw error;
+            }
+            await insertTask(q, home.id, ctx.user.id, draft, who);
+            if (who) told.set(who, (told.get(who) ?? 0) + 1);
+        }
+        await log(q, home.id, null, ctx.user.id, `imported ${rows.length} ${rows.length === 1 ? 'task' : 'tasks'}`);
+        for (const [who, count] of told) {
+            await notify(q, [who], ctx.user.id, `${ctx.user.name} assigned you ${count} imported ${count === 1 ? 'task' : 'tasks'}`, home.name, `/project/${home.id}`);
+        }
+        return { added: rows.length };
     });
 });
 

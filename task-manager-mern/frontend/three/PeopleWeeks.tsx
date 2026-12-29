@@ -85,7 +85,7 @@ export default function PeopleWeeks({ tasks, members, projects }: { tasks: Task[
             const initials = name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
             labels.add(narrow ? (person ? initials : '?') : name.length > 18 ? `${name.slice(0, 17)}…` : name, new THREE.Vector3(left + 0.2, 0.1, z(row)), 'row-pin', 'left');
             cells.forEach((priorities, bucket) => {
-                const pad = mat(COL - 0.14, ROW - 0.18, bucket ? (dark ? '#2f332f' : '#e8e0cf') : dark ? '#4a302a' : '#e3bfae');
+                const pad = mat(COL - 0.14, ROW - 0.18, bucket ? (dark ? '#2b2e37' : '#e4e5ec') : dark ? '#4a2b35' : '#f4c9cf');
                 pad.position.x = x(bucket);
                 pad.position.z = z(row);
                 pad.userData = { person, bucket };

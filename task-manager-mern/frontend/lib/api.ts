@@ -47,6 +47,7 @@ export const api = {
     updateProject: (id: string, data: Partial<ProjectInput> & { archived?: boolean }) => request<Project>('PATCH', `projects/${id}`, data),
     deleteProject: (id: string) => request<null>('DELETE', `projects/${id}`),
 
+    importTasks: (projectId: string, rows: unknown[]) => request<{ added: number }>('POST', `projects/${projectId}/import`, { rows }),
     createTask: (projectId: string, data: TaskInput) => request<Task>('POST', `projects/${projectId}/tasks`, data),
     task: (id: string) => request<TaskDetail>('GET', `tasks/${id}`),
     updateTask: (id: string, data: TaskInput) => request<Task>('PATCH', `tasks/${id}`, data),

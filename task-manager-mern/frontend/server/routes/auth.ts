@@ -15,7 +15,7 @@ function email(value: unknown) {
     return out;
 }
 
-export const COLORS = ['#2443b8', '#0f6b63', '#4c6b2f', '#96610f', '#a93a22', '#7a3f61', '#44536b', '#6f4e37'];
+export const COLORS = ['#5b3df5', '#0e7286', '#1f7a4d', '#9a5b00', '#c22f42', '#96297f', '#444854', '#2558c9'];
 
 route('POST', 'auth/register', async (ctx) => {
     await rateLimit(ctx.db.query, `register:${ctx.ip}`, 20, 3600);
@@ -39,7 +39,10 @@ route('POST', 'auth/login', async (ctx) => {
     const address = text(ctx.body.email, 'Email', 120, true).toLowerCase();
     const given = typeof ctx.body.password === 'string' ? ctx.body.password.slice(0, 128) : '';
     await rateLimit(ctx.db.query, `login-ip:${ctx.ip}`, 40, 900);
-    await rateLimit(ctx.db.query, `login:${address}`, 8, 900);
+    // The tight limit is per address and network, so a stranger guessing at your address does not lock you out.
+    // The wide one still slows guessing spread over many networks.
+    await rateLimit(ctx.db.query, `login:${address}:${ctx.ip}`, 8, 900);
+    await rateLimit(ctx.db.query, `login:${address}`, 200, 900);
     const [user] = await ctx.db.query('select * from taskflow.users where email = $1', [address]);
     decoy ??= hashPassword('a password nobody has');
     const right = await verifyPassword(given, user?.password_hash ?? (await decoy));

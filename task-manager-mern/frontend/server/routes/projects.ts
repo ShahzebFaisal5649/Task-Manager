@@ -69,7 +69,7 @@ const keyFrom = (name: string) => {
 export async function createProject(query: Query, userId: number, fields: { name: string; description?: string; color?: string }) {
     const [row] = await query(
         'insert into taskflow.projects (name, description, color, key) values ($1, $2, $3, $4) returning *',
-        [fields.name, fields.description ?? '', fields.color ?? '#2443b8', keyFrom(fields.name)],
+        [fields.name, fields.description ?? '', fields.color ?? '#5b3df5', keyFrom(fields.name)],
     );
     await query(`insert into taskflow.members (project_id, user_id, role) values ($1, $2, 'owner')`, [row.id, userId]);
     await log(query, row.id, null, userId, 'created the project');

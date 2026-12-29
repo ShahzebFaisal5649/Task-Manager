@@ -24,18 +24,26 @@ route('POST', 'example', async (ctx) => {
     await ctx.db.tx((q) => addExample(q, ctx.user.id, today));
 });
 
-/** A copy of everything the signed-in person can see, for their own records. */
+/** The signed-in person's account, their projects and tasks, own comments, notifications and project activity. */
 route('GET', 'me/export', async (ctx) => {
     const mine = 'select project_id from taskflow.members where user_id = $1';
-    const [projects, tasks, comments] = await Promise.all([
+    const [projects, tasks, comments, notifications, activity] = await Promise.all([
         ctx.db.query(`select id, name, description, key, color, archived, created_at from taskflow.projects where id in (${mine}) order by id`, [ctx.user.id]),
         ctx.db.query(`select * from taskflow.tasks where project_id in (${mine}) order by id`, [ctx.user.id]),
         ctx.db.query('select task_id, body, created_at from taskflow.comments where user_id = $1 order by id', [ctx.user.id]),
+        ctx.db.query('select title, body, link, read_at, created_at from taskflow.notifications where user_id = $1 order by id', [ctx.user.id]),
+        ctx.db.query(
+            `select a.project_id, a.task_id, u.name as who, a.text, a.created_at from taskflow.activity a
+             left join taskflow.users u on u.id = a.user_id where a.project_id in (${mine}) order by a.id`,
+            [ctx.user.id],
+        ),
     ]);
     return {
         account: { name: ctx.user.name, email: ctx.user.email, title: ctx.user.title, createdAt: ctx.user.created_at },
         projects,
         tasks: tasks.map(toTask),
         comments,
+        notifications,
+        activity,
     };
 });

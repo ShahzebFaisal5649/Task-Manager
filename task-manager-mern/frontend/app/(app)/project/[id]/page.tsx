@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Board } from '@/components/Board';
 import { EMPTY_DRAFT, NewTask, ProjectFields } from '@/components/Forms';
 import { Icon } from '@/components/Icon';
+import { ImportTasks } from '@/components/ImportTasks';
 import { SmartAdd } from '@/components/SmartAdd';
 import { Agenda } from '@/components/TaskList';
 import { Team } from '@/components/Team';
@@ -37,6 +38,7 @@ export default function ProjectPage() {
     const [mineOnly, setMineOnly] = useState('');
     const [drafting, setDrafting] = useState<TaskDraft | null>(null);
     const [live, setLive] = useState(true);
+    const [importing, setImporting] = useState(false);
     const [showFilters, setShowFilters] = useState(false);
     const busy = useRef(false);
     const latest = useRef(0);
@@ -140,7 +142,9 @@ export default function ProjectPage() {
                             {members.slice(0, 5).map((m) => <Avatar key={m._id} name={m.name} color={m.color} size={34} />)}
                         </button>
                         <span className="chip" title="Changes made by others appear here by themselves"><i className={live ? 'dot ok' : 'dot'} />{live ? 'Live' : 'Reconnecting'}</span>
-                        <button className="btn" disabled={!tasks.length} onClick={() => downloadCsv(project.name, tasks)}><Icon name="download" size={15} /> Export CSV</button>
+                        <Link className="btn" href={`/project/${id}/report`}><Icon name="chart" size={15} /> Report</Link>
+                        {!readOnly && <button className="btn" onClick={() => setImporting(true)}>Import CSV</button>}
+                        <button className="btn" disabled={!tasks.length} onClick={() => downloadCsv(project.name, tasks, members)}><Icon name="download" size={15} /> Export CSV</button>
                     </div>
                 </div>
                 <div className="project-counts">
@@ -265,6 +269,18 @@ export default function ProjectPage() {
                         )}
                     </section>
                 </div>
+            )}
+
+            {importing && (
+                <ImportTasks
+                    projectId={id}
+                    onClose={() => setImporting(false)}
+                    onDone={(added) => {
+                        setImporting(false);
+                        toast(`${added} ${added === 1 ? 'task' : 'tasks'} added`);
+                        void refresh();
+                    }}
+                />
             )}
 
             {drafting && (

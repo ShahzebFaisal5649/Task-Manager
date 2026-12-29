@@ -86,8 +86,8 @@ export default function DueTerrain({ tasks, selected, onSelect }: { tasks: Task[
                 const due = tasks.filter((t) => t.dueDate === date);
                 const openCount = due.filter((t) => t.status !== 'done').length;
                 const color = !due.length
-                    ? dark ? '#3b403b' : '#efe8d8'
-                    : !openCount ? '#3d7a5a' : date < today ? '#b4371f' : date === today ? '#c98a16' : '#2443b8';
+                    ? dark ? '#343844' : '#eceef3'
+                    : !openCount ? '#1f8a5b' : date < today ? '#d23349' : date === today ? '#d07a06' : '#5b3df5';
                 const pillar = new THREE.Mesh(geometry, cardStock(color));
                 pillar.position.set((day - 3) * step, 0, (week - 2.5) * step);
                 pillar.castShadow = true;
@@ -136,10 +136,10 @@ export default function DueTerrain({ tasks, selected, onSelect }: { tasks: Task[
             <figcaption>
                 <span aria-live="polite">{hover || 'Six weeks of deadlines. Taller means more due. Click a day, drag to turn.'}</span>
                 <span className="legend">
-                    <span><i style={{ background: '#b4371f' }} />late</span>
-                    <span><i style={{ background: '#c98a16' }} />today</span>
-                    <span><i style={{ background: '#2443b8' }} />coming</span>
-                    <span><i style={{ background: '#3d7a5a' }} />all done</span>
+                    <span><i style={{ background: '#d23349' }} />late</span>
+                    <span><i style={{ background: '#d07a06' }} />today</span>
+                    <span><i style={{ background: '#5b3df5' }} />coming</span>
+                    <span><i style={{ background: '#1f8a5b' }} />all done</span>
                 </span>
             </figcaption>
         </figure>

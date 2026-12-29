@@ -17,7 +17,10 @@ Full documentation (features, architecture, data model, API): [docs/TaskFlow-Doc
 - **Plain-English entry:** "Email the venue next Friday, high priority #events" becomes a task with a date, priority and tag, previewed before it is saved.
 - **Home, My tasks, Calendar, Insights, Notifications**, a search and command palette (Ctrl K), light and dark themes, a phone layout with a bottom bar.
 - **3D views** (three.js, loaded only when shown): a board on the home page, a workload stack on the dashboard, a stack of cards per column on each project, who is due what on Insights and six weeks of deadlines on the calendar. Browsers without WebGL get a message and the same information as a list or table. Motion is reduced for people who ask for less of it.
-- **Export:** a board as CSV, your account and its projects as JSON.
+- **CSV in and out:** export a board with its assignees, or import up to 200 tasks from a spreadsheet. A bad row is named and nothing is added.
+- **Status report:** per project, what is overdue, due this week, waiting for review and finished in the last 7 days, and open tasks per person. Print it or save it as a PDF.
+- **Calendar file:** your open tasks with due dates as all-day entries (.ics).
+- **Data export:** your profile, projects, tasks, activity, comments and notifications as JSON.
 - **Example data:** an empty workspace can be filled with three example projects in one click.
 
 ## Roles
@@ -52,6 +55,10 @@ Made-up example data.
 | --- | --- |
 | ![Calendar](docs/calendar.jpg) | ![Task](docs/task.jpg) |
 
+| Status report | |
+| --- | --- |
+| ![Status report](docs/report.jpg) | |
+
 | Team | Phone |
 | --- | --- |
 | ![Team](docs/team.jpg) | <img src="docs/mobile.jpg" alt="Board on a phone" width="260"> |
@@ -84,7 +91,7 @@ Without `GEMINI_API_KEY`, sentences are read by a built-in parser (English dates
 ```bash
 npm run lint
 npm run typecheck
-npm test          # 30 tests
+npm test          # 35 tests
 npm run build
 ```
 
@@ -112,7 +119,7 @@ On Vercel, set the root directory to `task-manager-mern/frontend` and add `DATAB
 - No email: invite links are passed on by hand, addresses are not verified and there is no password reset. A link lasts 7 days and admits one person; one created without an email address admits whoever opens it first.
 - Open boards check for changes every four seconds; other screens refresh every 30 seconds. There is no live connection.
 - Everyone in a project, viewers included, can see the other members' email addresses.
-- Sign-in is limited to 8 attempts per email address in 15 minutes, so someone who knows your address can lock you out for that long.
+- Sign-in is limited to 8 attempts per email address from one network in 15 minutes, and 200 per address from all networks together.
 - A project holds up to 1,000 tasks; the home screens load the newest 2,000 tasks across your projects.
-- The CSV export has no assignee column. The JSON export leaves out notifications and activity history.
+- CSV files carry tasks only: no checklists or comments. The JSON export leaves out sessions, invite links and other people's comments.
 - Data from the earlier MongoDB version is not migrated.

@@ -1,11 +1,13 @@
 'use client';
 
 import { useState } from 'react';
+import { Icon } from '@/components/Icon';
 import { Agenda, TaskRow } from '@/components/TaskList';
 import { Empty, Spinner } from '@/components/ui';
 import { useAuth } from '@/context/Auth';
 import { liveTasks, useWorkspace } from '@/context/Workspace';
 import { type Filters, matches, NO_FILTERS } from '@/lib/filter';
+import { downloadIcs } from '@/lib/ics';
 
 export default function MyTasks() {
     const { user } = useAuth();
@@ -21,7 +23,16 @@ export default function MyTasks() {
 
     return (
         <>
-            <div className="page-head"><div><p className="eyebrow">Across every project</p><h1>My tasks</h1></div></div>
+            <div className="page-head">
+                <div><p className="eyebrow">Across every project</p><h1>My tasks</h1></div>
+                <button
+                    className="btn"
+                    disabled={!liveTasks(data).some((t) => t.assignee === user!._id && t.dueDate && t.status !== 'done')}
+                    onClick={() => downloadIcs(liveTasks(data).filter((t) => t.assignee === user!._id))}
+                >
+                    <Icon name="calendar" size={15} /> Add my due dates to a calendar
+                </button>
+            </div>
             <div className="toolbar">
                 <div role="group" aria-label="Show" className="segmented">
                     {([['mine', 'Assigned to me'], ['all', 'Everything open'], ['done', 'Finished']] as const).map(([key, label]) => (
