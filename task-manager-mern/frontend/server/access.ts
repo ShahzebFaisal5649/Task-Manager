@@ -60,6 +60,9 @@ export const publicUser = (u: Row) => ({
     color: u.color as string,
 });
 
+/** For the signed-in person's own record only. */
+export const selfUser = (u: Row) => ({ ...publicUser(u), hasRecoveryCode: Boolean(u.recovery_hash) });
+
 export const toProject = (p: Row) => ({
     _id: String(p.id),
     name: p.name as string,

@@ -47,6 +47,8 @@ export interface User {
     email: string;
     title: string;
     color: string;
+    /** Present on your own record only. */
+    hasRecoveryCode?: boolean;
 }
 
 export interface Member extends User {

@@ -1,5 +1,5 @@
 // Every table lives in the "taskflow" schema of the shared database, so names are written out in full.
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const SCHEMA = [
     `create table if not exists taskflow.meta (id int primary key, version int not null)`,
@@ -89,4 +89,6 @@ export const SCHEMA = [
         read_at timestamptz,
         created_at timestamptz not null default now())`,
     `create index if not exists notifications_user on taskflow.notifications (user_id, id desc)`,
+    // Version 2: a one-time code to set a new password, stored as a hash.
+    `alter table taskflow.users add column if not exists recovery_hash text`,
 ];

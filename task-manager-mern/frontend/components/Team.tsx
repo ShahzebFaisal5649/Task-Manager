@@ -59,7 +59,7 @@ export function Team({ detail, onChange, onLeft }: { detail: ProjectDetail; onCh
                     {members.map((m) => (
                         <li key={m._id}>
                             <Avatar name={m.name} color={m.color} size={36} />
-                            <span><strong>{m.name}{m._id === user!._id && ' (you)'}</strong><small>{m.title ? `${m.title} · ` : ''}{m.email}</small></span>
+                            <span><strong>{m.name}{m._id === user!._id && ' (you)'}</strong><small>{[m.title, m.email].filter(Boolean).join(' · ')}</small></span>
                             {manage && (m.role !== 'owner' || project.role === 'owner') ? (
                                 <select aria-label={`Role of ${m.name}`} value={m.role} onChange={(e) => act(() => api.setRole(project._id, m._id, e.target.value))}>
                                     {project.role === 'owner' && <option value="owner">Owner</option>}
@@ -94,9 +94,9 @@ export function Team({ detail, onChange, onLeft }: { detail: ProjectDetail; onCh
             {manage ? (
                 <section className="panel">
                     <h2 className="panel-title">Invite someone</h2>
-                    <p className="muted small">You get a private link to send them yourself. TaskFlow does not send email. Each link admits one person and lasts 7 days.</p>
+                    <p className="muted small">You get a private link to send them yourself. TaskFlow does not send email. The link works only for the address you enter, once, for 7 days.</p>
                     <form onSubmit={invite} className="form">
-                        <label>Their email (optional, limits the link to that account)<input name="email" type="email" maxLength={120} /></label>
+                        <label>Their email (only this account can use the link)<input name="email" type="email" required maxLength={120} /></label>
                         <label>Role
                             <select name="role" defaultValue="member">
                                 <option value="admin">Admin</option>

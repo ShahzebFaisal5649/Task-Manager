@@ -10,7 +10,7 @@ Full documentation (features, architecture, data model, API): [docs/TaskFlow-Doc
 
 ## Features
 
-- **Accounts:** sign up with name, email and password; change the password (which signs out your other devices), sign out other devices, download your data as JSON, delete the account.
+- **Accounts:** sign up with name, email and password; change the password (which signs out your other devices), make a one-time recovery code for a forgotten password, sign out other devices, download your data as JSON, delete the account.
 - **Projects:** each has its own team, board, activity feed and settings. A project can be archived, restored or deleted.
 - **Tasks:** title, description, stage (To do, In progress, In review, Done), priority, due date, assignee, tags, a checklist of steps, comments and a history.
 - **Board:** drag and drop with mouse, touch or keyboard (focus a card, press Space, use the arrows, press Space again; Enter opens it). Search and filter by person, priority, tag and due date. An open board picks up other people's changes within a few seconds.
@@ -91,7 +91,7 @@ Without `GEMINI_API_KEY`, sentences are read by a built-in parser (English dates
 ```bash
 npm run lint
 npm run typecheck
-npm test          # 35 tests
+npm test          # 36 tests
 npm run build
 ```
 
@@ -116,9 +116,9 @@ On Vercel, set the root directory to `task-manager-mern/frontend` and add `DATAB
 
 ## Limits
 
-- No email: invite links are passed on by hand, addresses are not verified and there is no password reset. A link lasts 7 days and admits one person; one created without an email address admits whoever opens it first.
+- No email: invite links are passed on by hand and addresses are not verified. A forgotten password can only be replaced with a recovery code made in Settings beforehand; without one the account cannot be recovered. A link lasts 7 days, admits one person and works only for the address it was made for.
 - Open boards check for changes every four seconds; other screens refresh every 30 seconds. There is no live connection.
-- Everyone in a project, viewers included, can see the other members' email addresses.
+- Members' email addresses are shown to that project's owners and admins; members and viewers see names only.
 - Sign-in is limited to 8 attempts per email address from one network in 15 minutes, and 200 per address from all networks together.
 - A project holds up to 1,000 tasks; the home screens load the newest 2,000 tasks across your projects.
 - CSV files carry tasks only: no checklists or comments. The JSON export leaves out sessions, invite links and other people's comments.

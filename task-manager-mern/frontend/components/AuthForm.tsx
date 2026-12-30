@@ -28,10 +28,11 @@ const nextPath = () => {
     return /^\/invite\/[A-Za-z0-9_-]+$/.test(next) ? next : '/dashboard';
 };
 
-export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
+export function AuthForm({ mode }: { mode: 'login' | 'register' | 'recover' }) {
     const { user } = useAuth();
     const wide = useWide();
     const creating = mode === 'register';
+    const recovering = mode === 'recover';
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
     const [show, setShow] = useState(false);
@@ -53,6 +54,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         setBusy(true);
         try {
             if (creating) await api.register({ name: get('name'), email: get('email'), password: get('password') });
+            else if (recovering) await api.recover({ email: get('email'), code: get('code'), password: get('password') });
             else await api.login({ email: get('email'), password: get('password') });
             window.location.assign(nextPath());
         } catch (err) {
@@ -71,21 +73,23 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             <section className="auth-form">
                 <div>
                     <Link href="/" className="brand"><LogoMark /> TaskFlow</Link>
-                    <h1>{creating ? 'Create your account' : 'Sign in'}</h1>
-                    <p className="muted">{creating ? 'Your boards are saved to your account.' : 'Pick up where you left off.'}</p>
+                    <h1>{creating ? 'Create your account' : recovering ? 'Set a new password' : 'Sign in'}</h1>
+                    <p className="muted">{creating ? 'Your boards are saved to your account.' : recovering ? 'Use the recovery code you made in Settings. TaskFlow sends no email.' : 'Pick up where you left off.'}</p>
                     {error && <p role="alert" className="alert">{error}</p>}
                     <form onSubmit={submit} className="form">
                         {creating && <label>Name<input name="name" required maxLength={50} autoComplete="name" /></label>}
                         <label>Email<input name="email" type="email" required maxLength={120} autoComplete="email" /></label>
-                        <label>Password
-                            <input name="password" type={show ? 'text' : 'password'} required minLength={creating ? 8 : undefined} maxLength={128} autoComplete={creating ? 'new-password' : 'current-password'} />
+                        {recovering && <label>Recovery code<input name="code" required maxLength={64} autoComplete="off" spellCheck={false} /></label>}
+                        <label>{recovering ? 'New password' : 'Password'}
+                            <input name="password" type={show ? 'text' : 'password'} required minLength={mode === 'login' ? undefined : 8} maxLength={128} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
                         </label>
                         <label className="check"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show password</label>
-                        <button className="btn primary big" disabled={busy}>{busy ? 'Please wait…' : creating ? 'Create account' : 'Sign in'}</button>
+                        <button className="btn primary big" disabled={busy}>{busy ? 'Please wait…' : creating ? 'Create account' : recovering ? 'Set password and sign in' : 'Sign in'}</button>
                     </form>
+                    {mode === 'login' && <p className="muted small"><Link href={`/recover${query}`} className="link">Forgot your password?</Link></p>}
                     <p className="muted small">
-                        {creating ? 'Already have an account? ' : 'New here? '}
-                        <Link href={`${creating ? '/login' : '/register'}${query}`} className="link">{creating ? 'Sign in' : 'Create account'}</Link>
+                        {creating ? 'Already have an account? ' : recovering ? 'Remembered it? ' : 'New here? '}
+                        <Link href={`${mode === 'login' ? '/register' : '/login'}${query}`} className="link">{mode === 'login' ? 'Create account' : 'Sign in'}</Link>
                     </p>
                 </div>
             </section>

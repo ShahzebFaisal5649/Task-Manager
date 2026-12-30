@@ -84,6 +84,29 @@ describe('accounts', () => {
     });
 });
 
+describe('recovery codes', () => {
+    it('sets a new password once and ends other sessions', async () => {
+        const kim = await person('Kim');
+        expect((await kim('GET', 'me')).data.hasRecoveryCode).toBe(false);
+        expect((await kim('POST', 'me/recovery-code', { password: 'not mine' })).status).toBe(400);
+        const { code } = (await kim('POST', 'me/recovery-code', { password: 'long enough' })).data;
+        expect(code).toMatch(/^([A-Z2-9]{4} ){3}[A-Z2-9]{4}$/);
+        const [stored] = await db.query(`select recovery_hash from taskflow.users where email = 'kim@example.com'`);
+        expect(stored.recovery_hash).not.toContain(code.slice(0, 4));
+        expect((await kim('GET', 'me')).data.hasRecoveryCode).toBe(true);
+
+        const other = client();
+        const attempt = { email: 'Kim@example.com', code: code.toLowerCase(), password: 'brand new one' };
+        expect((await other('POST', 'auth/recover', { ...attempt, code: 'AAAA AAAA AAAA AAAA' })).status).toBe(401);
+        expect((await other('POST', 'auth/recover', { ...attempt, password: 'short' })).status).toBe(400);
+        expect((await other('POST', 'auth/recover', attempt)).status).toBe(201);
+        expect((await other('GET', 'me')).data.email).toBe('kim@example.com');
+        expect((await kim('GET', 'me')).data).toBeNull();
+        expect((await client()('POST', 'auth/recover', attempt)).status).toBe(401);
+        expect((await client()('POST', 'auth/login', { email: 'kim@example.com', password: 'brand new one' })).status).toBe(201);
+    });
+});
+
 describe('work', () => {
     it('creates, updates, reorders and counts tasks', async () => {
         const bo = await person('Bo');
@@ -134,6 +157,14 @@ describe('work', () => {
         expect((await viewer('POST', `invites/${token}/accept`)).status).toBe(404);
 
         expect((await viewer('GET', `projects/${project._id}`)).data.invites).toEqual([]);
+        // A viewer sees their own address only; the owner sees everyone's.
+        const emails = async (who: typeof owner, path: string) => {
+            const { data } = await who('GET', path);
+            return (data.members ?? data.projects[0].members).map((m: { email: string }) => m.email);
+        };
+        expect(await emails(viewer, `projects/${project._id}`)).toEqual(['', 'gus@example.com']);
+        expect(await emails(viewer, 'overview')).toEqual(['', 'gus@example.com']);
+        expect(await emails(owner, `projects/${project._id}`)).toEqual(['fay@example.com', 'gus@example.com']);
         expect((await viewer('PATCH', `tasks/${task._id}`, { title: 'no' })).status).toBe(403);
         expect((await viewer('POST', `projects/${project._id}/tasks`, { title: 'no' })).status).toBe(403);
         expect((await viewer('POST', `tasks/${task._id}/comments`, { body: 'Looks good' })).status).toBe(201);
@@ -161,7 +192,8 @@ describe('work', () => {
         const { projects, tasks } = (await ivy('GET', 'overview')).data;
         expect(projects).toHaveLength(3);
         expect(tasks).toHaveLength(18);
-        const { token } = (await ivy('POST', `projects/${projects[0]._id}/invites`, { role: 'member' })).data;
+        expect((await ivy('POST', `projects/${projects[0]._id}/invites`, { role: 'member' })).status).toBe(400);
+        const { token } = (await ivy('POST', `projects/${projects[0]._id}/invites`, { email: 'jo@example.com', role: 'member' })).data;
         await jo('POST', `invites/${token}/accept`);
         expect((await ivy('GET', 'me/export')).data.projects).toHaveLength(3);
         expect((await ivy('DELETE', 'me', { password: 'wrong one' })).status).toBe(400);

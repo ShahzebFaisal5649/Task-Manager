@@ -1,7 +1,8 @@
 import { EMAIL_PATTERN, InputError, text } from '@/lib/validate';
-import { publicUser } from '../access';
+import { selfUser } from '../access';
 import { endSession, route, sessionHash, startSession } from '../http';
-import { fail, hashPassword, rateLimit, verifyPassword } from '../security';
+import { randomBytes } from 'node:crypto';
+import { fail, hashPassword, rateLimit, tokenHash, verifyPassword } from '../security';
 
 function password(value: unknown) {
     if (typeof value !== 'string' || value.length < 8) throw new InputError('Use a password with at least 8 characters.');
@@ -29,7 +30,7 @@ route('POST', 'auth/register', async (ctx) => {
     );
     if (!user) fail(409, 'An account with this email already exists');
     await startSession(ctx, user.id);
-    return publicUser(user);
+    return selfUser(user);
 }, { open: true });
 
 // Compared against when the email is unknown, so both failures take the same time.
@@ -48,7 +49,36 @@ route('POST', 'auth/login', async (ctx) => {
     const right = await verifyPassword(given, user?.password_hash ?? (await decoy));
     if (!user || !right) fail(401, 'Wrong email or password');
     await startSession(ctx, user.id);
-    return publicUser(user);
+    return selfUser(user);
+}, { open: true });
+
+// 32 characters without the look-alikes 0/O and 1/I, so 16 of them give 80 bits.
+const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const codeHash = (code: string) => tokenHash(code.replace(/[\s-]/g, '').toUpperCase());
+
+route('POST', 'me/recovery-code', async (ctx) => {
+    await rateLimit(ctx.db.query, `password:${ctx.user.id}`, 8, 900);
+    if (!(await verifyPassword(String(ctx.body.password ?? '').slice(0, 128), ctx.user.password_hash))) fail(400, 'Your password is not right.');
+    const code = [...randomBytes(16)].map((byte) => CODE_LETTERS[byte % 32]).join('');
+    await ctx.db.query('update taskflow.users set recovery_hash = $2 where id = $1', [ctx.user.id, codeHash(code)]);
+    return { code: code.match(/.{4}/g)!.join(' ') };
+});
+
+/** No email is sent: a code made earlier in Settings sets a new password, once. */
+route('POST', 'auth/recover', async (ctx) => {
+    await rateLimit(ctx.db.query, `recover:${ctx.ip}`, 10, 3600);
+    const address = text(ctx.body.email, 'Email', 120, true).toLowerCase();
+    const code = text(ctx.body.code, 'Recovery code', 64, true);
+    const hash = await hashPassword(password(ctx.body.password));
+    // One statement claims the code, so two requests cannot both use it.
+    const [user] = await ctx.db.query(
+        'update taskflow.users set password_hash = $3, recovery_hash = null where email = $1 and recovery_hash = $2 returning *',
+        [address, codeHash(code), hash],
+    );
+    if (!user) fail(401, 'That email and recovery code do not match.');
+    await ctx.db.query('delete from taskflow.sessions where user_id = $1', [user.id]);
+    await startSession(ctx, user.id);
+    return selfUser(user);
 }, { open: true });
 
 route('POST', 'auth/logout', async (ctx) => {
@@ -56,7 +86,7 @@ route('POST', 'auth/logout', async (ctx) => {
 }, { open: true });
 
 /** Answers null rather than an error for visitors, so public pages stay quiet. */
-route('GET', 'me', async (ctx) => (ctx.user ? publicUser(ctx.user) : null), { open: true });
+route('GET', 'me', async (ctx) => (ctx.user ? selfUser(ctx.user) : null), { open: true });
 
 route('PATCH', 'me', async (ctx) => {
     const name = text(ctx.body.name ?? ctx.user.name, 'Name', 50, true);
@@ -65,7 +95,7 @@ route('PATCH', 'me', async (ctx) => {
     const [user] = await ctx.db.query('update taskflow.users set name = $2, title = $3, color = $4 where id = $1 returning *', [
         ctx.user.id, name, title, color,
     ]);
-    return publicUser(user);
+    return selfUser(user);
 });
 
 route('POST', 'me/password', async (ctx) => {

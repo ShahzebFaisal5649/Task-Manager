@@ -25,6 +25,9 @@ export default function Home() {
     const today = localToday();
     const first = user!.name.split(' ')[0];
     const date = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+    const recovery = !user!.hasRecoveryCode && (
+        <p className="note">No email is sent, so make a recovery code now in case you forget your password. <Link href="/settings" className="link">Create one in Settings</Link></p>
+    );
 
     if (!data.projects.length) {
         const example = async () => {
@@ -41,6 +44,7 @@ export default function Home() {
         return (
             <>
                 <div className="page-head"><div><p className="eyebrow">{date}</p><h1>Welcome, {first}</h1></div></div>
+                {recovery}
                 <Empty title="Your workspace is empty">
                     <p>A project holds a board of tasks. Make your own, or load three example projects to look around; you can delete them at any time.</p>
                     <div className="actions">
@@ -63,6 +67,7 @@ export default function Home() {
 
     return (
         <>
+            {recovery}
             <div className="welcome">
                 <div>
                     <p className="eyebrow">{date}</p>

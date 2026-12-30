@@ -12,6 +12,7 @@ export default function Settings() {
     const { reload } = useWorkspace();
     const theme = useTheme();
     const [color, setColor] = useState(user!.color);
+    const [code, setCode] = useState('');
 
     const submit = (work: (form: FormData) => Promise<void>, clear = false) => async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -64,7 +65,7 @@ export default function Settings() {
                     </div>
                 </section>
                 <section className="panel setting">
-                    <header><h2>Password</h2><p>TaskFlow sends no email, so a forgotten password cannot be reset. Keep it in a password manager.</p></header>
+                    <header><h2>Password</h2><p>TaskFlow sends no email. A recovery code is the only way back in if you forget your password, so make one and keep it somewhere safe.</p></header>
                     <div>
                     <form className="form" onSubmit={submit(async (f) => {
                         await api.changePassword({ current: String(f.get('current')), next: String(f.get('next')) });
@@ -73,6 +74,17 @@ export default function Settings() {
                         <label>Current password<input name="current" type="password" required autoComplete="current-password" /></label>
                         <label>New password<input name="next" type="password" required minLength={8} maxLength={128} autoComplete="new-password" /></label>
                         <button className="btn primary">Change password</button>
+                    </form>
+                    <h3>Recovery code</h3>
+                    <p className="muted small">{user!.hasRecoveryCode ? 'You have a code. It works once; making a new one replaces it.' : 'You have no recovery code yet.'}</p>
+                    {code && <p className="note" role="status"><strong style={{ fontFamily: 'monospace', fontSize: 18, letterSpacing: 1 }}>{code}</strong><br />Save it now. It is not shown again.</p>}
+                    <form className="form" onSubmit={submit(async (f) => {
+                        const made = await api.recoveryCode(String(f.get('password')));
+                        setCode(made.code);
+                        setUser({ ...user!, hasRecoveryCode: true });
+                    }, true)}>
+                        <label>Your password<input name="password" type="password" required autoComplete="current-password" /></label>
+                        <button className="btn">{user!.hasRecoveryCode ? 'Make a new code' : 'Create a recovery code'}</button>
                     </form>
                     </div>
                 </section>

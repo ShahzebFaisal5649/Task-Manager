@@ -1,4 +1,4 @@
-import { projectFields, text } from '@/lib/validate';
+import { EMAIL_PATTERN, InputError, projectFields, text } from '@/lib/validate';
 import { log, notify, project, publicUser, RANK, type Role, toProject, touch, toTask } from '../access';
 import type { Query, Row } from '../db';
 import { route } from '../http';
@@ -15,7 +15,12 @@ const people = async (query: Query, projectIds: number[]) =>
         [projectIds],
     );
 
-const toMember = (row: Row) => ({ ...publicUser(row), role: row.role as Role });
+/** Addresses are shown to the people who manage a project, and to their owner. */
+const toMember = (row: Row, viewerRole: Role, viewerId: number) => ({
+    ...publicUser(row),
+    email: RANK[viewerRole] >= RANK.admin || row.id === viewerId ? (row.email as string) : '',
+    role: row.role as Role,
+});
 
 const toActivity = (a: Row) => ({
     _id: String(a.id),
@@ -52,7 +57,7 @@ route('GET', 'overview', async (ctx) => {
     return {
         projects: projects.map((p) => ({
             ...toProject(p),
-            members: members.filter((m) => m.project_id === p.id).map(toMember),
+            members: members.filter((m) => m.project_id === p.id).map((m) => toMember(m, p.role, ctx.user.id)),
         })),
         tasks: tasks.map(toTask),
         activity: recent.map(toActivity),
@@ -98,7 +103,7 @@ route('GET', 'projects/:id', async (ctx) => {
     return {
         project: toProject(row),
         tasks: tasks.map(toTask),
-        members: members.map(toMember),
+        members: members.map((m) => toMember(m, row.role as Role, ctx.user.id)),
         activity: recent.map(toActivity),
         invites: invites.map((i) => ({ _id: String(i.id), email: i.email, role: i.role, expiresAt: i.expires_at })),
     };
@@ -133,7 +138,8 @@ route('POST', 'projects/:id/invites', async (ctx) => {
     const row = await project(ctx, ctx.params[0], 'admin');
     await rateLimit(ctx.db.query, `invite:${ctx.user.id}`, 30, 3600);
     const role = ROLES.includes(ctx.body.role as string) ? (ctx.body.role as string) : 'member';
-    const email = text(ctx.body.email, 'Email', 120).toLowerCase();
+    const email = text(ctx.body.email, 'Email', 120, true).toLowerCase();
+    if (!EMAIL_PATTERN.test(email)) throw new InputError('Please enter a valid email address');
     const token = newToken();
     await ctx.db.query(
         `insert into taskflow.invites (project_id, token_hash, email, role, created_by, expires_at)
